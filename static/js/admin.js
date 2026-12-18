@@ -328,11 +328,22 @@ const ADMIN_SUBCATEGORIES = {
     "Summer T-Shirts", "Shirts", "T-Shirts Combos",
     "Jeans", "Cargos/Trousers", "Dhotis/Lungis",
     "Kurtas", "Kurta Sets", "Nehru Jacket",
+    "Men Footwear", "Men Casual Shoes", "Men Sports Shoes", "Men Flip Flops", "Men Formal Shoes", "Loafers",
+    "Watches", "Wallets", "Belts", "Sunglasses & Specs", "Men Jewellery",
   ],
   "Women's Clothing": [
     "Tops & Tunics", "Dresses", "T-shirts", "Gowns",
     "Tops & Bottom Sets", "Shirts", "Jumpsuits", "New Trends",
     "Jeans & Jeggings", "Palazzos", "Trousers & Pants", "Leggings", "Shorts & Skirts",
+    "Heels", "Flats & Sandals", "Women Sneakers", "Ethnic Juttis",
+    "Women Jewellery", "Bracelets & Bangles", "Earpins & Nose Pins", "Handbags & Clutches", "Watches & Sunglasses",
+  ],
+  "Accessories": [
+    "Watches", "Wallets", "Jewellery", "Sunglasses & Specs", "Belts",
+  ],
+  "Electronics": [
+    "Mobile Holders", "Mobile Chargers", "Power Banks", "Microphone",
+    "Selfie Stick", "Tripod & Monopod", "Extension Cord", "Screen Expander",
   ],
 };
 

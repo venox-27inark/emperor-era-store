@@ -225,6 +225,27 @@ const SUBCATEGORIES_BY_CAT = {
         { name: "Nehru Jacket", icon: "🦺" },
       ],
     },
+    {
+      group: "Men Footwear",
+      items: [
+        { name: "Men Footwear", icon: "👞" },
+        { name: "Men Casual Shoes", icon: "👟" },
+        { name: "Men Sports Shoes", icon: "🏃" },
+        { name: "Men Flip Flops", icon: "🩴" },
+        { name: "Men Formal Shoes", icon: "👞" },
+        { name: "Loafers", icon: "🥿" },
+      ],
+    },
+    {
+      group: "Men Accessories",
+      items: [
+        { name: "Watches", icon: "⌚" },
+        { name: "Wallets", icon: "👛" },
+        { name: "Belts", icon: "🥋" },
+        { name: "Sunglasses & Specs", icon: "🕶️" },
+        { name: "Men Jewellery", icon: "📿" },
+      ],
+    },
   ],
   "Women's Clothing": [
     {
@@ -250,6 +271,54 @@ const SUBCATEGORIES_BY_CAT = {
         { name: "Trousers & Pants", icon: "🩳" },
         { name: "Leggings", icon: "🦵" },
         { name: "Shorts & Skirts", icon: "👗" },
+      ],
+    },
+    {
+      group: "Women Footwear",
+      items: [
+        { name: "Heels", icon: "👠" },
+        { name: "Flats & Sandals", icon: "👡" },
+        { name: "Women Sneakers", icon: "👟" },
+        { name: "Ethnic Juttis", icon: "🥿" },
+      ],
+    },
+    {
+      group: "Women Accessories",
+      items: [
+        { name: "Women Jewellery", icon: "💍" },
+        { name: "Bracelets & Bangles", icon: "📿" },
+        { name: "Earpins & Nose Pins", icon: "✨" },
+        { name: "Handbags & Clutches", icon: "👜" },
+        { name: "Watches & Sunglasses", icon: "🕶️" },
+      ],
+    },
+  ],
+  "Accessories": [
+    {
+      group: "Accessories",
+      items: [
+        { name: "All Accessories", icon: "👜" },
+        { name: "Watches", icon: "⌚" },
+        { name: "Wallets", icon: "👛" },
+        { name: "Jewellery", icon: "📿" },
+        { name: "Sunglasses & Specs", icon: "🕶️" },
+        { name: "Belts", icon: "🥋" },
+      ],
+    },
+  ],
+  "Electronics": [
+    {
+      group: "Mobile & Studio Accessories",
+      items: [
+        { name: "Mobile Holders", icon: "📱" },
+        { name: "Mobile Chargers", icon: "🔌" },
+        { name: "Power Banks", icon: "🔋" },
+        { name: "Microphone", icon: "🎤" },
+        { name: "Selfie Stick", icon: "🤳" },
+        { name: "Tripod & Monopod", icon: "📷" },
+        { name: "Extension Cord", icon: "🔌" },
+        { name: "Screen Expander", icon: "🖥️" },
+        { name: "All Electronics", icon: "🎧" },
       ],
     },
   ],
