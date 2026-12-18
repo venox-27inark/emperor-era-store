@@ -922,6 +922,130 @@ th {
   box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25);
 }
 
+/* Couple Mannequin / Dummy Stage */
+.mannequin-stage {
+  background: linear-gradient(180deg, #f5efe6 0%, #ede3d5 78%, #d6c3a5 78%, #c7b08e 100%);
+  border: 1px solid #e2d6c5;
+  border-radius: 16px;
+  padding: 18px 12px 14px;
+  margin: 14px 0 18px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 640px) {
+  .mannequin-stage {
+    gap: 8px;
+    padding: 12px 6px 10px;
+  }
+}
+
+.dummy-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dummy-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #475569;
+  margin-bottom: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.dummy-figure {
+  position: relative;
+  width: 100%;
+  max-width: 230px;
+  height: 390px;
+  display: flex;
+  justify-content: center;
+}
+
+.dummy-silhouette {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.dummy-slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1.5px dashed #94a3b8;
+  border-radius: 10px;
+  padding: 3px 6px;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.12);
+  transition: 0.15s ease;
+  max-width: 122px;
+  z-index: 2;
+}
+
+.dummy-slot:hover {
+  transform: scale(1.04);
+  border-color: var(--primary);
+}
+
+.dummy-slot.filled {
+  border-style: solid;
+  border-color: var(--primary);
+  background: #ffffff;
+}
+
+.dummy-slot img {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.dummy-slot-text {
+  font-size: 0.66rem;
+  line-height: 1.15;
+  overflow: hidden;
+}
+
+.dummy-slot-text strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.dummy-slot-text span {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Female Dummy Slot Positions */
+.f-nosepin  { top: 18px; left: 4px; }
+.f-earpin   { top: 18px; right: 4px; }
+.f-necklace { top: 64px; left: 50%; transform: translateX(-50%); }
+.f-top      { top: 112px; left: 6px; }
+.f-dress    { top: 158px; left: 50%; transform: translateX(-50%); }
+.f-bracelet { top: 185px; right: 4px; }
+.f-bottom   { top: 230px; left: 6px; }
+.f-shoes    { bottom: 10px; left: 50%; transform: translateX(-50%); }
+
+/* Male Dummy Slot Positions */
+.m-necklace { top: 56px; left: 50%; transform: translateX(-50%); }
+.m-top      { top: 112px; left: 50%; transform: translateX(-50%); }
+.m-bracelet { top: 182px; right: 4px; }
+.m-bottom   { top: 226px; left: 50%; transform: translateX(-50%); }
+.m-shoes    { bottom: 10px; left: 50%; transform: translateX(-50%); }
+
 .combo-summary-bar {
   margin-top: 16px;
   padding: 14px;
