@@ -24,7 +24,7 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.5;
-  padding-bottom: 48px;
+  padding-bottom: 90px;
 }
 
 a {
@@ -114,6 +114,12 @@ input, select, textarea {
   color: var(--text);
 }
 .btn-outline:hover { background: #f1f5f9; }
+.btn-outline:disabled {
+  opacity: 0.5;
+  background: #f1f5f9;
+  color: var(--muted);
+  cursor: not-allowed;
+}
 
 .btn-success {
   background: var(--success);
