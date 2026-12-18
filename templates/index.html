@@ -81,6 +81,12 @@
       </div>
     </section>
 
+    <!-- Active Filter Bar -->
+    <div id="activeFilterBar" style="display:none; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px; padding:10px 14px; background:#eef2ff; border:1px solid #c7d2fe; border-radius:10px;">
+      <span id="activeFilterText" style="font-size:0.9rem; font-weight:700; color:var(--primary);"></span>
+      <button class="btn btn-outline btn-sm" onclick="clearFilters()">Show All</button>
+    </div>
+
     <!-- Product Grid -->
     <section class="product-grid" id="productGrid">
       <p style="color:var(--muted);">Loading products...</p>
@@ -329,6 +335,6 @@
     💬 WhatsApp Help
   </a>
   <div class="toast" id="toast"></div>
-  <script src="/static/js/store.js?v=20261218b"></script>
+  <script src="/static/js/store.js?v=20261218e"></script>
 </body>
 </html>
