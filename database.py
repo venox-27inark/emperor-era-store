@@ -187,77 +187,91 @@ def init_db() -> None:
             (
                 "Boat BassHeads Wireless Earbuds",
                 "Electronics",
+                "",
                 "Deep bass Bluetooth 5.3 earbuds with 30-hour playback, fast Type-C charging, and IPX5 splash resistance.",
                 1999.0,
                 35.0,
                 18,
                 "/static/images/earbuds.svg",
+                "",
                 1,
                 now,
             ),
             (
                 "Classic Men's Cotton Kurta Set",
                 "Men's Clothing",
+                "Kurta Sets",
                 "Breathable pure cotton festive kurta with comfortable pajama. Ideal for daily and festive wear.",
                 1499.0,
                 20.0,
                 12,
                 "/static/images/kurta.svg",
+                "male_top",
                 1,
                 now,
             ),
             (
                 "Women's Festive Embroidered Kurti",
                 "Women's Clothing",
+                "Tops & Tunics",
                 "Soft rayon A-line ethnic kurti with delicate embroidery and matching dupatta.",
                 1699.0,
                 25.0,
                 14,
                 "/static/images/women_kurti.svg",
+                "women_dress",
                 1,
                 now,
             ),
             (
                 "Polarized UV400 Aviator Sunglasses",
                 "Accessories",
+                "Sunglasses & Specs",
                 "Lightweight metal frame polarized sunglasses with hard protective case and microfiber cloth.",
                 999.0,
                 30.0,
                 20,
                 "/static/images/sunglasses.svg",
+                "",
                 1,
                 now,
             ),
             (
                 "Stainless Steel Insulated Flask (1L)",
                 "Home & Kitchen",
+                "",
                 "Double-wall vacuum insulated bottle keeps water cold for 24 hrs or tea hot for 12 hrs.",
                 899.0,
                 15.0,
                 25,
                 "/static/images/flask.svg",
+                "",
                 1,
                 now,
             ),
             (
                 "Smart Fitness Band Pro",
                 "Electronics",
+                "",
                 "AMOLED display, heart-rate & SpO2 monitor, step counter, and WhatsApp/call alerts on your wrist.",
                 2499.0,
                 25.0,
                 6,
                 "/static/images/watch.svg",
+                "",
                 1,
                 now,
             ),
             (
                 "Leatherette Laptop Backpack (15.6 inch)",
                 "Accessories",
+                "",
                 "Water-resistant padded laptop backpack with USB charging port and anti-theft back pocket.",
                 1799.0,
                 30.0,
                 0,  # Intentionally 0 to demonstrate "Out of Stock" badge!
                 "/static/images/backpack.svg",
+                "",
                 1,
                 now,
             ),
@@ -265,11 +279,25 @@ def init_db() -> None:
         cur.executemany(
             """
             INSERT INTO products (
-                title, category, description, price, discount_percent, stock, image_url, is_active, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                title, category, subcategory, description, price, discount_percent, stock, image_url, combo_slot, is_active, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             demo_products,
         )
+
+    # Backfill subcategory & combo_slot on seeded demo products if blank
+    cur.execute(
+        "UPDATE products SET subcategory = 'Kurta Sets', combo_slot = 'male_top' WHERE title = ? AND subcategory = ''",
+        ("Classic Men's Cotton Kurta Set",),
+    )
+    cur.execute(
+        "UPDATE products SET subcategory = 'Tops & Tunics', combo_slot = 'women_dress' WHERE title = ? AND subcategory = ''",
+        ("Women's Festive Embroidered Kurti",),
+    )
+    cur.execute(
+        "UPDATE products SET subcategory = 'Sunglasses & Specs' WHERE title = ? AND subcategory = ''",
+        ("Polarized UV400 Aviator Sunglasses",),
+    )
 
     coupon_count = cur.execute("SELECT COUNT(*) FROM coupons").fetchone()[0]
     if coupon_count == 0:
