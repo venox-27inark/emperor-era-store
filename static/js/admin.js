@@ -808,21 +808,30 @@ const ADMIN_SLOT_SUBCAT_MAP = {
   women_dress: ["Dresses", "Gowns", "Jumpsuits"],
   women_top: ["Tops & Tunics", "T-shirts", "Shirts", "New Trends", "Tops & Bottom Sets"],
   women_bottom: ["Jeans & Jeggings", "Palazzos", "Trousers & Pants", "Leggings", "Shorts & Skirts"],
+  women_shoes: ["Heels", "Flats & Sandals", "Women Sneakers", "Ethnic Juttis"],
+  women_bracelet: ["Bracelets & Bangles", "Women Jewellery", "Jewellery"],
+  women_necklace: ["Women Jewellery", "Jewellery"],
+  women_earpin: ["Earpins & Nose Pins", "Women Jewellery", "Jewellery"],
+  women_nosepin: ["Earpins & Nose Pins", "Women Jewellery", "Jewellery"],
   male_top: ["Summer T-Shirts", "Shirts", "T-Shirts Combos", "Kurtas", "Kurta Sets", "Nehru Jacket"],
   male_bottom: ["Jeans", "Cargos/Trousers", "Dhotis/Lungis"],
+  male_shoes: ["Men Footwear", "Men Casual Shoes", "Men Sports Shoes", "Men Flip Flops", "Men Formal Shoes", "Loafers"],
+  male_bracelet: ["Men Jewellery", "Watches", "Jewellery"],
+  male_necklace: ["Men Jewellery", "Jewellery"],
 };
 
 function getAdminProductsForSlot(products, slot) {
   const inStock = products.filter((p) => p.stock > 0);
-  const exact = inStock.filter((p) => p.combo_slot === slot.key || p.category === slot.label);
-  if (exact.length > 0) return exact;
-  const subcats = ADMIN_SLOT_SUBCAT_MAP[slot.key];
+  const subcats = ADMIN_SLOT_SUBCAT_MAP[slot.key] || [];
   const fallbackCat = SLOT_FALLBACK_CATEGORIES[slot.key];
-  if (subcats) {
-    const bySub = inStock.filter((p) => p.category === fallbackCat && subcats.includes(p.subcategory));
-    if (bySub.length > 0) return bySub;
-  }
-  return inStock.filter((p) => p.category === fallbackCat);
+  return inStock.filter((p) => {
+    if (p.combo_slot === slot.key || p.category === slot.label) return true;
+    if (p.combo_slot && p.combo_slot !== slot.key) return false;
+    if (p.subcategory) {
+      return subcats.includes(p.subcategory) && (p.category === fallbackCat || fallbackCat === "Accessories");
+    }
+    return false;
+  });
 }
 
 function renderAdminComboBuilder() {
