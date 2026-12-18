@@ -323,12 +323,33 @@ async function loadAdminProducts() {
     .join("");
 }
 
+const ADMIN_SUBCATEGORIES = {
+  "Men's Clothing": [
+    "Summer T-Shirts", "Shirts", "T-Shirts Combos",
+    "Jeans", "Cargos/Trousers", "Dhotis/Lungis",
+    "Kurtas", "Kurta Sets", "Nehru Jacket",
+  ],
+  "Women's Clothing": [
+    "Tops & Tunics", "Dresses", "T-shirts", "Gowns",
+    "Tops & Bottom Sets", "Shirts", "Jumpsuits", "New Trends",
+    "Jeans & Jeggings", "Palazzos", "Trousers & Pants", "Leggings", "Shorts & Skirts",
+  ],
+};
+
+function updateSubcategoryOptions(selectedVal = "") {
+  const cat = document.getElementById("pfCategorySelect").value;
+  const subSel = document.getElementById("pfSubcategorySelect");
+  const list = ADMIN_SUBCATEGORIES[cat] || [];
+  subSel.innerHTML = `<option value="">-- None --</option>` +
+    list.map((s) => `<option value="${s}" ${s === selectedVal ? "selected" : ""}>${s}</option>`).join("");
+}
+
 function toggleCustomCategory() {
   const sel = document.getElementById("pfCategorySelect").value;
   document.getElementById("pfCategoryCustom").style.display = sel === "__custom__" ? "block" : "none";
 }
 
-function setCategoryInputs(catVal) {
+function setCategoryInputs(catVal, subVal = "") {
   const selectEl = document.getElementById("pfCategorySelect");
   const customEl = document.getElementById("pfCategoryCustom");
   const options = Array.from(selectEl.options).map((o) => o.value);
@@ -341,6 +362,7 @@ function setCategoryInputs(catVal) {
     customEl.style.display = "block";
     customEl.value = catVal || "";
   }
+  updateSubcategoryOptions(subVal);
 }
 
 function getSelectedCategoryValue() {
@@ -395,7 +417,7 @@ function openProductFormModal(productId = null) {
     document.getElementById("prodFormTitle").textContent = "Edit Product";
     document.getElementById("pfId").value = p.id;
     document.getElementById("pfTitle").value = p.title;
-    setCategoryInputs(p.category);
+    setCategoryInputs(p.category, p.subcategory || "");
     document.getElementById("pfStock").value = p.stock;
     document.getElementById("pfPrice").value = p.price;
     document.getElementById("pfDiscount").value = p.discount_percent;
@@ -463,6 +485,7 @@ async function saveProduct() {
   const payload = {
     title: document.getElementById("pfTitle").value.trim(),
     category: getSelectedCategoryValue(),
+    subcategory: document.getElementById("pfSubcategorySelect").value,
     stock: parseInt(document.getElementById("pfStock").value || "0", 10),
     price: parseFloat(document.getElementById("pfPrice").value || "0"),
     discount_percent: parseFloat(document.getElementById("pfDiscount").value || "0"),

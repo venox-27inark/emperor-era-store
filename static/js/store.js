@@ -5,6 +5,7 @@ const state = {
   products: [],
   categories: [],
   selectedCategory: "All",
+  selectedSubcategory: "",
   cart: { items: [], subtotal: 0, total_items: 0, cod_delivery_charge: 49 },
   pendingAction: null,
   selectedAddressId: null,
@@ -145,6 +146,9 @@ async function loadProducts() {
   const q = new URLSearchParams();
   if (search) q.set("search", search);
   if (state.selectedCategory && state.selectedCategory !== "All") q.set("category", state.selectedCategory);
+  if (state.selectedSubcategory && !state.selectedSubcategory.startsWith("All")) {
+    q.set("subcategory", state.selectedSubcategory);
+  }
 
   const data = await apiFetch(`/api/products?${q.toString()}`);
   state.products = data.products;
@@ -195,8 +199,108 @@ function renderCategoryPills() {
   }
 }
 
+const SUBCATEGORIES_BY_CAT = {
+  "Men's Clothing": [
+    {
+      group: "Top Wear",
+      items: [
+        { name: "Summer T-Shirts", icon: "🎽" },
+        { name: "Shirts", icon: "👔" },
+        { name: "T-Shirts Combos", icon: "👕" },
+      ],
+    },
+    {
+      group: "Bottom Wear",
+      items: [
+        { name: "Jeans", icon: "👖" },
+        { name: "Cargos/Trousers", icon: "🩳" },
+        { name: "Dhotis/Lungis", icon: "👘" },
+      ],
+    },
+    {
+      group: "Ethnic Wear",
+      items: [
+        { name: "Kurtas", icon: "🧥" },
+        { name: "Kurta Sets", icon: "✨" },
+        { name: "Nehru Jacket", icon: "🦺" },
+      ],
+    },
+  ],
+  "Women's Clothing": [
+    {
+      group: "Top Wear",
+      items: [
+        { name: "All Topwear", icon: "👚" },
+        { name: "Tops & Tunics", icon: "🌸" },
+        { name: "Dresses", icon: "👗" },
+        { name: "T-shirts", icon: "👕" },
+        { name: "Gowns", icon: "💃" },
+        { name: "Tops & Bottom Sets", icon: "✨" },
+        { name: "Shirts", icon: "👔" },
+        { name: "Jumpsuits", icon: "🩱" },
+        { name: "New Trends", icon: "🔥" },
+      ],
+    },
+    {
+      group: "Bottomwear",
+      items: [
+        { name: "All Bottomwear", icon: "👖" },
+        { name: "Jeans & Jeggings", icon: "👖" },
+        { name: "Palazzos", icon: "🩰" },
+        { name: "Trousers & Pants", icon: "🩳" },
+        { name: "Leggings", icon: "🦵" },
+        { name: "Shorts & Skirts", icon: "👗" },
+      ],
+    },
+  ],
+};
+
+function renderSubcategoryPanel() {
+  const panel = document.getElementById("subcatPanel");
+  const groups = SUBCATEGORIES_BY_CAT[state.selectedCategory];
+  if (!groups) {
+    panel.style.display = "none";
+    panel.innerHTML = "";
+    return;
+  }
+  panel.style.display = "block";
+  panel.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong>${state.selectedCategory} — Browse by Type</strong>
+      ${state.selectedSubcategory ? `<button class="btn btn-outline btn-sm" onclick="selectSubcategory('')">Show All ${state.selectedCategory}</button>` : ""}
+    </div>
+    ${groups
+      .map(
+        (grp) => `
+        <div class="subcat-group-title">${grp.group}</div>
+        <div class="subcat-circle-grid">
+          ${grp.items
+            .map(
+              (it) => `
+              <div class="subcat-circle-item ${state.selectedSubcategory === it.name ? "active" : ""}" onclick="selectSubcategory('${it.name.replace(/'/g, "\\'")}')">
+                <div class="subcat-circle-icon">${it.icon}</div>
+                <div class="subcat-circle-label">${it.name}</div>
+              </div>
+            `
+            )
+            .join("")}
+        </div>
+      `
+      )
+      .join("")}
+  `;
+}
+
+function selectSubcategory(sub) {
+  state.selectedSubcategory = state.selectedSubcategory === sub ? "" : sub;
+  renderSubcategoryPanel();
+  loadProducts();
+}
+
 function selectCategory(cat) {
   state.selectedCategory = cat;
+  state.selectedSubcategory = "";
+  renderSubcategoryPanel();
   const comboSec = document.getElementById("coupleComboSection");
   const prodGrid = document.getElementById("productGrid");
   if (cat === "Couple Combo") {
