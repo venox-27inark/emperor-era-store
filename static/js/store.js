@@ -472,10 +472,23 @@ const SLOT_FALLBACK_CATEGORIES = {
   male_necklace: "Accessories",
 };
 
+const SLOT_SUBCAT_MAP = {
+  women_dress: ["Dresses", "Gowns", "Jumpsuits"],
+  women_top: ["Tops & Tunics", "T-shirts", "Shirts", "New Trends", "Tops & Bottom Sets"],
+  women_bottom: ["Jeans & Jeggings", "Palazzos", "Trousers & Pants", "Leggings", "Shorts & Skirts"],
+  male_top: ["Summer T-Shirts", "Shirts", "T-Shirts Combos", "Kurtas", "Kurta Sets", "Nehru Jacket"],
+  male_bottom: ["Jeans", "Cargos/Trousers", "Dhotis/Lungis"],
+};
+
 function getProductsForSlot(inStockProducts, slot) {
   const exact = inStockProducts.filter((p) => p.combo_slot === slot.key || p.category === slot.label);
   if (exact.length > 0) return exact;
+  const subcats = SLOT_SUBCAT_MAP[slot.key];
   const fallbackCat = SLOT_FALLBACK_CATEGORIES[slot.key];
+  if (subcats) {
+    const bySub = inStockProducts.filter((p) => p.category === fallbackCat && subcats.includes(p.subcategory));
+    if (bySub.length > 0) return bySub;
+  }
   return inStockProducts.filter((p) => p.category === fallbackCat);
 }
 
