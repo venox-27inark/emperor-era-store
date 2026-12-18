@@ -273,7 +273,87 @@ function renderCoupleComboSection() {
   renderCustComboBuilder();
 }
 
+function renderDummySlot(slotKey, label, posClass) {
+  const pid = state.custComboSelection[slotKey];
+  const prod = state.allProductsCache.find((p) => String(p.id) === String(pid));
+  if (prod) {
+    return `
+      <div class="dummy-slot filled ${posClass}" onclick="focusComboSlot('${slotKey}')" title="${label}: ${prod.title}">
+        <img src="${prod.image_url}" alt="${prod.title}" />
+        <div class="dummy-slot-text">
+          <strong>${label}</strong>
+          <span>${formatINR(prod.final_price)}</span>
+        </div>
+      </div>
+    `;
+  }
+  return `
+    <div class="dummy-slot ${posClass}" onclick="focusComboSlot('${slotKey}')" title="Click to choose ${label}">
+      <div class="dummy-slot-text">
+        <strong>+ ${label}</strong>
+        <span style="color:var(--muted);">Tap to add</span>
+      </div>
+    </div>
+  `;
+}
+
+function focusComboSlot(slotKey) {
+  const card = document.getElementById(`slotCard-${slotKey}`);
+  if (card) {
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    card.style.boxShadow = "0 0 0 3px rgba(79, 70, 229, 0.45)";
+    setTimeout(() => (card.style.boxShadow = ""), 1200);
+  }
+}
+
+function renderCoupleDummyStage() {
+  const stage = document.getElementById("coupleDummyStage");
+  if (!stage) return;
+  stage.innerHTML = `
+    <div class="dummy-col">
+      <div class="dummy-label">👩 Women's Dummy</div>
+      <div class="dummy-figure">
+        <svg class="dummy-silhouette" viewBox="0 0 180 340" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="90" cy="34" rx="18" ry="22" fill="#e2d5c4" stroke="#b8a58d" stroke-width="1.5"/>
+          <rect x="83" y="54" width="14" height="16" rx="5" fill="#e2d5c4"/>
+          <path d="M54 76 C65 66, 115 66, 126 76 L116 146 L132 252 L48 252 L64 146 Z" fill="#1e293b" opacity="0.16" stroke="#475569" stroke-width="1.5"/>
+          <line x1="90" y1="252" x2="90" y2="322" stroke="#64748b" stroke-width="4"/>
+          <rect x="64" y="320" width="52" height="8" rx="4" fill="#475569"/>
+        </svg>
+        ${renderDummySlot("women_nosepin", "Nose Pin", "f-nosepin")}
+        ${renderDummySlot("women_earpin", "Earpin", "f-earpin")}
+        ${renderDummySlot("women_necklace", "Necklace", "f-necklace")}
+        ${renderDummySlot("women_top", "Top", "f-top")}
+        ${renderDummySlot("women_dress", "Dress", "f-dress")}
+        ${renderDummySlot("women_bracelet", "Bracelet", "f-bracelet")}
+        ${renderDummySlot("women_bottom", "Bottom", "f-bottom")}
+        ${renderDummySlot("women_shoes", "Shoes", "f-shoes")}
+      </div>
+    </div>
+
+    <div class="dummy-col">
+      <div class="dummy-label">👨 Men's Dummy</div>
+      <div class="dummy-figure">
+        <svg class="dummy-silhouette" viewBox="0 0 180 340" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="90" cy="32" rx="19" ry="23" fill="#e2d5c4" stroke="#b8a58d" stroke-width="1.5"/>
+          <rect x="81" y="53" width="18" height="16" rx="5" fill="#e2d5c4"/>
+          <path d="M44 74 C58 64, 122 64, 136 74 L144 166 L124 168 L120 264 L96 264 L92 178 L88 178 L84 264 L60 264 L56 168 L36 166 Z" fill="#0f172a" opacity="0.18" stroke="#475569" stroke-width="1.5"/>
+          <line x1="72" y1="264" x2="72" y2="322" stroke="#64748b" stroke-width="5"/>
+          <line x1="108" y1="264" x2="108" y2="322" stroke="#64748b" stroke-width="5"/>
+          <rect x="56" y="320" width="68" height="8" rx="4" fill="#475569"/>
+        </svg>
+        ${renderDummySlot("male_necklace", "Necklace", "m-necklace")}
+        ${renderDummySlot("male_top", "Male Top", "m-top")}
+        ${renderDummySlot("male_bracelet", "Bracelet", "m-bracelet")}
+        ${renderDummySlot("male_bottom", "Bottom", "m-bottom")}
+        ${renderDummySlot("male_shoes", "Shoes", "m-shoes")}
+      </div>
+    </div>
+  `;
+}
+
 function renderCustComboBuilder() {
+  renderCoupleDummyStage();
   const wrap = document.getElementById("custComboSlots");
   const inStockProducts = state.allProductsCache.filter((p) => p.stock > 0);
   const groups = ["Women", "Women Accessories", "Men", "Men Accessories"];
@@ -295,7 +375,7 @@ function renderCustComboBuilder() {
               const selId = state.custComboSelection[slot.key] || "";
               const selProd = inStockProducts.find((p) => String(p.id) === String(selId));
               return `
-                <div class="combo-slot-card ${!selProd ? "skipped" : ""}">
+                <div id="slotCard-${slot.key}" class="combo-slot-card ${!selProd ? "skipped" : ""}">
                   <div class="combo-slot-header">
                     <strong style="font-size:0.88rem;">${slot.label}</strong>
                     <button type="button" class="btn btn-outline btn-sm" onclick="skipCustSlot('${slot.key}')">
