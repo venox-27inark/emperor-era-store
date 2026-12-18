@@ -17,6 +17,10 @@ const state = {
   selectedDetailSize: "",
   appliedCoupon: null,
   otpPhone: "",
+  allProductsCache: [],
+  comboSlotsSchema: [],
+  curatedCombos: [],
+  custComboSelection: {},
 };
 
 let searchTimer = null;
@@ -74,6 +78,7 @@ async function init() {
   } catch (e) {}
 
   await loadProducts();
+  await loadCoupleCombos();
   if (state.token) {
     await restoreSession();
   }
@@ -143,6 +148,9 @@ async function loadProducts() {
 
   const data = await apiFetch(`/api/products?${q.toString()}`);
   state.products = data.products;
+  if (!search && state.selectedCategory === "All") {
+    state.allProductsCache = data.products;
+  }
   state.categories = data.categories || [];
   renderCategoryPills();
   renderProducts();
@@ -155,13 +163,14 @@ const CATEGORY_ICONS = {
   "Accessories": "🕶️",
   "Electronics": "🎧",
   "Home & Kitchen": "🏠",
+  "Couple Combo": "💑",
   "Bags & Travel": "🎒",
 };
 
 function renderCategoryPills() {
   const wrap = document.getElementById("categoryPills");
   const grid = document.getElementById("categoryGrid");
-  const baseCats = ["Men's Clothing", "Women's Clothing", "Accessories", "Electronics", "Home & Kitchen"];
+  const baseCats = ["Men's Clothing", "Women's Clothing", "Accessories", "Electronics", "Home & Kitchen", "Couple Combo"];
   const merged = Array.from(new Set([...baseCats, ...state.categories]));
   const cats = ["All", ...merged];
 
@@ -188,7 +197,208 @@ function renderCategoryPills() {
 
 function selectCategory(cat) {
   state.selectedCategory = cat;
-  loadProducts();
+  const comboSec = document.getElementById("coupleComboSection");
+  const prodGrid = document.getElementById("productGrid");
+  if (cat === "Couple Combo") {
+    comboSec.style.display = "block";
+    prodGrid.style.display = "none";
+    renderCategoryPills();
+    renderCoupleComboSection();
+  } else {
+    comboSec.style.display = "none";
+    prodGrid.style.display = "grid";
+    loadProducts();
+  }
+}
+
+async function loadCoupleCombos() {
+  try {
+    const res = await apiFetch("/api/couple-combos");
+    state.comboSlotsSchema = res.slots_schema || [];
+    state.curatedCombos = res.combos || [];
+    if (!state.allProductsCache.length) {
+      const allRes = await apiFetch("/api/products");
+      state.allProductsCache = allRes.products || [];
+    }
+  } catch (e) {}
+}
+
+function renderCoupleComboSection() {
+  const curatedWrap = document.getElementById("curatedCombosWrap");
+  if (state.curatedCombos.length) {
+    curatedWrap.innerHTML = `
+      <h3 style="margin-bottom:10px;">✨ Ready-Made Couple Combos</h3>
+      <div class="product-grid" style="margin-bottom:18px;">
+        ${state.curatedCombos
+          .map(
+            (c) => `
+            <article class="product-card" style="padding:14px;">
+              <span class="product-cat">💑 Couple Combo</span>
+              <h3 style="margin:6px 0;">${c.title}</h3>
+              ${c.description ? `<p style="font-size:0.84rem; color:var(--muted); margin-bottom:8px;">${c.description}</p>` : ""}
+              <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;">
+                ${c.items
+                  .map(
+                    (it) => `
+                    <div style="display:flex; align-items:center; gap:8px; font-size:0.82rem; background:#f8fafc; padding:5px 8px; border-radius:8px;">
+                      <img src="${it.product.image_url}" style="width:32px; height:32px; border-radius:6px; object-fit:cover;" />
+                      <div style="flex:1;"><strong>${it.slot_label}:</strong> ${it.product.title}</div>
+                      <span>${formatINR(it.product.final_price)}</span>
+                    </div>
+                  `
+                  )
+                  .join("")}
+              </div>
+              <div class="price-row" style="margin-bottom:10px;">
+                <span class="price-final">${formatINR(c.final_total)}</span>
+                ${c.discount_percent > 0 ? `<span class="price-mrp">${formatINR(c.raw_total)}</span> <span class="pill pill-Delivered">${Math.round(c.discount_percent)}% OFF</span>` : ""}
+              </div>
+              <div class="card-actions">
+                <button class="btn btn-outline btn-sm" ${!c.all_in_stock ? "disabled" : ""} onclick="buyCuratedCombo(${c.id}, false)">+ Add Combo</button>
+                <button class="btn btn-primary btn-sm" ${!c.all_in_stock ? "disabled" : ""} onclick="buyCuratedCombo(${c.id}, true)">Buy Now</button>
+              </div>
+            </article>
+          `
+          )
+          .join("")}
+      </div>
+    `;
+  } else {
+    curatedWrap.innerHTML = "";
+  }
+
+  renderCustComboBuilder();
+}
+
+function renderCustComboBuilder() {
+  const wrap = document.getElementById("custComboSlots");
+  const inStockProducts = state.allProductsCache.filter((p) => p.stock > 0);
+  const groups = ["Women", "Women Accessories", "Men", "Men Accessories"];
+  const groupIcons = {
+    "Women": "👩 Women's Clothing & Footwear",
+    "Women Accessories": "💍 Women's Accessories (4 Slots)",
+    "Men": "👨 Men's Clothing & Footwear",
+    "Men Accessories": "⌚ Men's Accessories (2 Slots)",
+  };
+
+  wrap.innerHTML = groups
+    .map((grp) => {
+      const slots = state.comboSlotsSchema.filter((s) => s.group === grp);
+      return `
+        <div class="combo-group-title">${groupIcons[grp]}</div>
+        <div class="combo-slots-grid">
+          ${slots
+            .map((slot) => {
+              const selId = state.custComboSelection[slot.key] || "";
+              const selProd = inStockProducts.find((p) => String(p.id) === String(selId));
+              return `
+                <div class="combo-slot-card ${!selProd ? "skipped" : ""}">
+                  <div class="combo-slot-header">
+                    <strong style="font-size:0.88rem;">${slot.label}</strong>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="skipCustSlot('${slot.key}')">
+                      ${selProd ? "Skip" : "Skipped"}
+                    </button>
+                  </div>
+                  <select class="form-control" style="padding:7px; font-size:0.84rem;" onchange="selectCustSlot('${slot.key}', this.value)">
+                    <option value="">-- Skip / Select Product --</option>
+                    ${inStockProducts
+                      .map(
+                        (p) =>
+                          `<option value="${p.id}" ${String(p.id) === String(selId) ? "selected" : ""}>${p.title} (${formatINR(p.final_price)})</option>`
+                      )
+                      .join("")}
+                  </select>
+                  ${
+                    selProd
+                      ? `<div class="combo-slot-preview">
+                           <img src="${selProd.image_url}" alt="${selProd.title}" />
+                           <div style="font-size:0.8rem;">
+                             <div style="font-weight:700;">${selProd.title}</div>
+                             <div style="color:var(--primary); font-weight:700;">${formatINR(selProd.final_price)}</div>
+                           </div>
+                         </div>`
+                      : ""
+                  }
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+    })
+    .join("");
+
+  updateCustComboTotals();
+}
+
+function selectCustSlot(slotKey, productId) {
+  if (!productId) {
+    delete state.custComboSelection[slotKey];
+  } else {
+    state.custComboSelection[slotKey] = parseInt(productId, 10);
+  }
+  renderCustComboBuilder();
+}
+
+function skipCustSlot(slotKey) {
+  delete state.custComboSelection[slotKey];
+  renderCustComboBuilder();
+}
+
+function updateCustComboTotals() {
+  const ids = Object.values(state.custComboSelection).filter(Boolean);
+  let total = 0;
+  for (const pid of ids) {
+    const p = state.allProductsCache.find((x) => x.id === pid);
+    if (p) total += p.final_price;
+  }
+  document.getElementById("custComboCount").textContent = ids.length;
+  document.getElementById("custComboTotal").textContent = formatINR(total);
+}
+
+async function addBulkItemsFlow(items, goToCheckout) {
+  if (!items.length) {
+    showToast("Please select at least 1 item in your Couple Combo!");
+    return;
+  }
+  if (!state.token) {
+    state.pendingAction = { type: goToCheckout ? "bulk_buy" : "bulk_add", items };
+    openOtpModal();
+    return;
+  }
+  try {
+    state.cart = await apiFetch("/api/cart/add-bulk", {
+      method: "POST",
+      body: JSON.stringify({ items }),
+    });
+    renderCartUI();
+    if (goToCheckout) {
+      openCheckoutModal();
+    } else {
+      showToast("Couple Combo added to cart!");
+      openCartDrawer();
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function addCustomComboToCart(goToCheckout) {
+  const items = Object.values(state.custComboSelection)
+    .filter(Boolean)
+    .map((pid) => ({ product_id: pid, quantity: 1, selected_size: "" }));
+  addBulkItemsFlow(items, goToCheckout);
+}
+
+function buyCuratedCombo(comboId, goToCheckout) {
+  const combo = state.curatedCombos.find((c) => c.id === comboId);
+  if (!combo) return;
+  const items = combo.items.map((it) => ({
+    product_id: it.product.id,
+    quantity: 1,
+    selected_size: "",
+  }));
+  addBulkItemsFlow(items, goToCheckout);
 }
 
 function renderProducts() {
@@ -392,7 +602,11 @@ async function verifyOtp() {
     if (state.pendingAction) {
       const act = state.pendingAction;
       state.pendingAction = null;
-      await executeCartAction(act.type, act.productId, act.selectedSize || "");
+      if (act.type === "bulk_buy" || act.type === "bulk_add") {
+        await addBulkItemsFlow(act.items, act.type === "bulk_buy");
+      } else {
+        await executeCartAction(act.type, act.productId, act.selectedSize || "");
+      }
     }
   } catch (err) {
     showToast(err.message);

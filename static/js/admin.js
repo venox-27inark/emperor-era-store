@@ -4,6 +4,8 @@ const adminState = {
   orders: [],
   orderSection: "All",
   editingImages: [],
+  comboSlotsSchema: [],
+  adminComboSelection: {},
 };
 
 function showToast(msg) {
@@ -82,17 +84,20 @@ async function showDashboard() {
   document.getElementById("adminDashboard").style.display = "block";
   document.getElementById("adminLogoutBtn").style.display = "inline-flex";
   await Promise.all([loadStats(), loadOrders(), loadAdminProducts(), loadAdminCoupons(), loadStoreSettings()]);
+  await loadAdminCoupleCombos();
 }
 
 function switchTab(tab) {
   document.getElementById("tabOrders").style.display = tab === "orders" ? "block" : "none";
   document.getElementById("tabProducts").style.display = tab === "products" ? "block" : "none";
+  document.getElementById("tabCombos").style.display = tab === "combos" ? "block" : "none";
   document.getElementById("tabCoupons").style.display = tab === "coupons" ? "block" : "none";
   document.getElementById("tabAlerts").style.display = tab === "alerts" ? "block" : "none";
   document.getElementById("tabSettings").style.display = tab === "settings" ? "block" : "none";
 
   document.getElementById("tabOrdersBtn").className = `btn btn-sm ${tab === "orders" ? "btn-primary" : "btn-outline"}`;
   document.getElementById("tabProductsBtn").className = `btn btn-sm ${tab === "products" ? "btn-primary" : "btn-outline"}`;
+  document.getElementById("tabCombosBtn").className = `btn btn-sm ${tab === "combos" ? "btn-primary" : "btn-outline"}`;
   document.getElementById("tabCouponsBtn").className = `btn btn-sm ${tab === "coupons" ? "btn-primary" : "btn-outline"}`;
   document.getElementById("tabAlertsBtn").className = `btn btn-sm ${tab === "alerts" ? "btn-primary" : "btn-outline"}`;
   document.getElementById("tabSettingsBtn").className = `btn btn-sm ${tab === "settings" ? "btn-primary" : "btn-outline"}`;
@@ -623,6 +628,163 @@ async function exportOrdersCsv() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function loadAdminCoupleCombos() {
+  const res = await adminFetch("/api/admin/couple-combos");
+  adminState.comboSlotsSchema = res.slots_schema || [];
+  renderAdminComboBuilder();
+
+  const combos = res.combos || [];
+  const tbody = document.getElementById("adminCombosTableBody");
+  if (!combos.length) {
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--muted);">No Couple Combos created yet.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = combos
+    .map(
+      (c) => `
+      <tr>
+        <td>
+          <strong>${c.title}</strong>
+          ${c.description ? `<br/><span style="font-size:0.78rem; color:var(--muted);">${c.description}</span>` : ""}
+        </td>
+        <td style="font-size:0.82rem;">
+          ${c.items.map((it) => `<div>• <strong>${it.slot_label}:</strong> ${it.product.title} (${formatINR(it.product.final_price)})</div>`).join("")}
+        </td>
+        <td>
+          <strong>${formatINR(c.final_total)}</strong>
+          ${c.discount_percent > 0 ? `<br/><span style="font-size:0.76rem; color:var(--success);">${c.discount_percent}% combo off</span>` : ""}
+        </td>
+        <td>
+          <button class="btn btn-danger btn-sm" onclick="deleteAdminCoupleCombo(${c.id})">Delete</button>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+function renderAdminComboBuilder() {
+  const wrap = document.getElementById("adminComboSlots");
+  const groups = ["Women", "Women Accessories", "Men", "Men Accessories"];
+  const groupIcons = {
+    "Women": "👩 Women's Clothing & Footwear",
+    "Women Accessories": "💍 Women's Accessories (4 Slots)",
+    "Men": "👨 Men's Clothing & Footwear",
+    "Men Accessories": "⌚ Men's Accessories (2 Slots)",
+  };
+  const products = adminState.products || [];
+
+  wrap.innerHTML = groups
+    .map((grp) => {
+      const slots = adminState.comboSlotsSchema.filter((s) => s.group === grp);
+      return `
+        <div class="combo-group-title">${groupIcons[grp]}</div>
+        <div class="combo-slots-grid">
+          ${slots
+            .map((slot) => {
+              const selId = adminState.adminComboSelection[slot.key] || "";
+              const selProd = products.find((p) => String(p.id) === String(selId));
+              return `
+                <div class="combo-slot-card ${!selProd ? "skipped" : ""}">
+                  <div class="combo-slot-header">
+                    <strong style="font-size:0.86rem;">${slot.label}</strong>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="skipAdminComboSlot('${slot.key}')">
+                      ${selProd ? "Skip" : "Skipped"}
+                    </button>
+                  </div>
+                  <select class="form-control" style="padding:7px; font-size:0.82rem;" onchange="selectAdminComboSlot('${slot.key}', this.value)">
+                    <option value="">-- Skip / Select Product --</option>
+                    ${products
+                      .map(
+                        (p) =>
+                          `<option value="${p.id}" ${String(p.id) === String(selId) ? "selected" : ""}>${p.title} (${formatINR(p.final_price)})</option>`
+                      )
+                      .join("")}
+                  </select>
+                  ${
+                    selProd
+                      ? `<div class="combo-slot-preview">
+                           <img src="${selProd.image_url}" alt="${selProd.title}" />
+                           <div style="font-size:0.78rem;">
+                             <div style="font-weight:700;">${selProd.title}</div>
+                             <div style="color:var(--primary); font-weight:700;">${formatINR(selProd.final_price)}</div>
+                           </div>
+                         </div>`
+                      : ""
+                  }
+                </div>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+    })
+    .join("");
+
+  updateAdminComboTotal();
+}
+
+function selectAdminComboSlot(slotKey, productId) {
+  if (!productId) {
+    delete adminState.adminComboSelection[slotKey];
+  } else {
+    adminState.adminComboSelection[slotKey] = parseInt(productId, 10);
+  }
+  renderAdminComboBuilder();
+}
+
+function skipAdminComboSlot(slotKey) {
+  delete adminState.adminComboSelection[slotKey];
+  renderAdminComboBuilder();
+}
+
+function updateAdminComboTotal() {
+  const ids = Object.values(adminState.adminComboSelection).filter(Boolean);
+  let raw = 0;
+  for (const pid of ids) {
+    const p = (adminState.products || []).find((x) => x.id === pid);
+    if (p) raw += p.final_price;
+  }
+  const disc = parseFloat(document.getElementById("ccDiscount")?.value || "0") || 0;
+  const finalAmt = raw * (1 - disc / 100);
+  document.getElementById("adminComboCount").textContent = ids.length;
+  document.getElementById("adminComboTotal").textContent = formatINR(finalAmt);
+}
+
+async function saveAdminCoupleCombo() {
+  const payload = {
+    title: document.getElementById("ccTitle").value.trim(),
+    description: document.getElementById("ccDesc").value.trim(),
+    discount_percent: parseFloat(document.getElementById("ccDiscount").value || "0") || 0,
+    slots: adminState.adminComboSelection,
+  };
+  try {
+    await adminFetch("/api/admin/couple-combos", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    document.getElementById("ccTitle").value = "";
+    document.getElementById("ccDesc").value = "";
+    document.getElementById("ccDiscount").value = "0";
+    adminState.adminComboSelection = {};
+    showToast("Couple Combo saved!");
+    await loadAdminCoupleCombos();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function deleteAdminCoupleCombo(id) {
+  if (!confirm("Delete this Couple Combo?")) return;
+  try {
+    await adminFetch(`/api/admin/couple-combos/${id}`, { method: "DELETE" });
+    showToast("Couple Combo deleted");
+    await loadAdminCoupleCombos();
   } catch (err) {
     showToast(err.message);
   }
