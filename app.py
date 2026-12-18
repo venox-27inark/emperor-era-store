@@ -1204,21 +1204,61 @@ def admin_delete_product(product_id: int, admin: dict = Depends(get_current_admi
         conn.close()
 
 
+@app.get("/api/images/{img_id}")
+def serve_uploaded_image(img_id: str):
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT content_type, data FROM uploaded_images WHERE id = ?", (img_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Image not found.")
+        return Response(
+            content=bytes(row["data"]),
+            media_type=row["content_type"],
+            headers={"Cache-Control": "public, max-age=31536000"},
+        )
+    finally:
+        conn.close()
+
+
 @app.post("/api/admin/upload-image")
 def admin_upload_image(payload: dict, admin: dict = Depends(get_current_admin)):
-    filename_raw = payload.get("filename", "image.png")
+    filename_raw = payload.get("filename", "image.jpg")
     data_url = payload.get("data_url", "")
-    ext = Path(filename_raw).suffix.lower()
-    if ext not in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}:
-        raise HTTPException(status_code=400, detail="Unsupported image format.")
     if "," not in data_url:
         raise HTTPException(status_code=400, detail="Invalid image data.")
-    b64_part = data_url.split(",", 1)[1]
+    header, b64_part = data_url.split(",", 1)
+    ext = Path(filename_raw).suffix.lower() or ".jpg"
+    mime_map = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".jfif": "image/jpeg",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+        ".svg": "image/svg+xml",
+        ".avif": "image/avif",
+    }
+    content_type = mime_map.get(ext)
+    if not content_type and header.startswith("data:image/"):
+        content_type = header.split(";")[0].replace("data:", "")
+    if not content_type:
+        raise HTTPException(status_code=400, detail="Unsupported image format.")
+
     raw_bytes = base64.b64decode(b64_part)
-    filename = f"prod_{secrets.token_hex(6)}{ext}"
-    dest = UPLOADS_DIR / filename
-    dest.write_bytes(raw_bytes)
-    return {"image_url": f"/static/uploads/{filename}"}
+    img_id = f"img_{secrets.token_hex(8)}{ext if ext in mime_map else '.jpg'}"
+    now = datetime.now().isoformat(timespec="seconds")
+    conn = get_connection()
+    try:
+        conn.execute(
+            "INSERT INTO uploaded_images (id, content_type, data, created_at) VALUES (?, ?, ?, ?)",
+            (img_id, content_type, raw_bytes, now),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"image_url": f"/api/images/{img_id}"}
 
 
 @app.get("/api/admin/orders")
