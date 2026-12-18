@@ -53,6 +53,7 @@ def init_db() -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             category TEXT NOT NULL DEFAULT 'General',
+            subcategory TEXT NOT NULL DEFAULT '',
             description TEXT NOT NULL DEFAULT '',
             price REAL NOT NULL,
             discount_percent REAL NOT NULL DEFAULT 0,
@@ -160,6 +161,8 @@ def init_db() -> None:
         cur.execute("ALTER TABLE products ADD COLUMN sizes_json TEXT NOT NULL DEFAULT '[]'")
     if "combo_slot" not in cols:
         cur.execute("ALTER TABLE products ADD COLUMN combo_slot TEXT NOT NULL DEFAULT ''")
+    if "subcategory" not in cols:
+        cur.execute("ALTER TABLE products ADD COLUMN subcategory TEXT NOT NULL DEFAULT ''")
     cart_cols = {r[1] for r in cur.execute("PRAGMA table_info(cart_items)").fetchall()}
     if "selected_size" not in cart_cols:
         cur.execute("ALTER TABLE cart_items ADD COLUMN selected_size TEXT NOT NULL DEFAULT ''")

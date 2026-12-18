@@ -105,6 +105,7 @@ class AdminLoginRequest(BaseModel):
 class ProductUpsertRequest(BaseModel):
     title: str = Field(min_length=2, max_length=150)
     category: str = Field(default="General", min_length=2, max_length=60)
+    subcategory: str = Field(default="", max_length=60)
     description: str = Field(default="", max_length=1000)
     price: float = Field(gt=0)
     discount_percent: float = Field(default=0, ge=0, le=95)

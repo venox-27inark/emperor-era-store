@@ -269,7 +269,7 @@ def apply_coupon(payload: CouponApplyRequest):
 
 
 @app.get("/api/products")
-def list_products(search: str = "", category: str = ""):
+def list_products(search: str = "", category: str = "", subcategory: str = ""):
     conn = get_connection()
     try:
         query = "SELECT * FROM products WHERE is_active = 1"
@@ -277,6 +277,9 @@ def list_products(search: str = "", category: str = ""):
         if category and category != "All":
             query += " AND category = ?"
             params.append(category)
+        if subcategory and not subcategory.startswith("All"):
+            query += " AND subcategory = ?"
+            params.append(subcategory)
         if search.strip():
             query += " AND (LOWER(title) LIKE ? OR LOWER(description) LIKE ? OR LOWER(category) LIKE ?)"
             like = f"%{search.strip().lower()}%"
@@ -1122,12 +1125,13 @@ def admin_create_product(payload: ProductUpsertRequest, admin: dict = Depends(ge
         cur = conn.execute(
             """
             INSERT INTO products (
-                title, category, description, price, discount_percent, stock, image_url, images_json, sizes_json, combo_slot, is_active, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                title, category, subcategory, description, price, discount_percent, stock, image_url, images_json, sizes_json, combo_slot, is_active, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
             """,
             (
                 payload.title.strip(),
                 payload.category.strip(),
+                payload.subcategory.strip(),
                 payload.description.strip(),
                 payload.price,
                 payload.discount_percent,
@@ -1164,12 +1168,13 @@ def admin_update_product(
         conn.execute(
             """
             UPDATE products
-            SET title = ?, category = ?, description = ?, price = ?, discount_percent = ?, stock = ?, image_url = ?, images_json = ?, sizes_json = ?, combo_slot = ?
+            SET title = ?, category = ?, subcategory = ?, description = ?, price = ?, discount_percent = ?, stock = ?, image_url = ?, images_json = ?, sizes_json = ?, combo_slot = ?
             WHERE id = ?
             """,
             (
                 payload.title.strip(),
                 payload.category.strip(),
+                payload.subcategory.strip(),
                 payload.description.strip(),
                 payload.price,
                 payload.discount_percent,
