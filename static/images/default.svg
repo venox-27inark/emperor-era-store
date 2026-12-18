@@ -1,0 +1,6 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='400' height='320' viewBox='0 0 400 320'>
+  <rect width='400' height='320' rx='20' fill='#F8FAFC'/>
+  <circle cx='200' cy='135' r='64' fill='white' opacity='0.85'/>
+  <text x='200' y='155' font-size='56' text-anchor='middle' dominant-baseline='middle'>📦</text>
+  <text x='200' y='245' font-family='system-ui, sans-serif' font-size='22' font-weight='700' fill='#475569' text-anchor='middle'>Product</text>
+</svg>
