@@ -883,19 +883,43 @@ th {
 
 .combo-slot-preview {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 8px;
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px;
+  border-radius: 10px;
+  padding: 8px;
 }
 
 .combo-slot-preview img {
-  width: 44px;
-  height: 44px;
-  border-radius: 6px;
+  width: 100%;
+  height: 175px;
+  border-radius: 8px;
   object-fit: cover;
+  background: #f1f5f9;
+}
+
+.combo-photo-picker {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 0;
+}
+
+.combo-pick-thumb {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  background: #fff;
+}
+
+.combo-pick-thumb.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25);
 }
 
 .combo-summary-bar {
