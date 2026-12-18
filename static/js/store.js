@@ -236,14 +236,17 @@ function renderCoupleComboSection() {
               <span class="product-cat">💑 Couple Combo</span>
               <h3 style="margin:6px 0;">${c.title}</h3>
               ${c.description ? `<p style="font-size:0.84rem; color:var(--muted); margin-bottom:8px;">${c.description}</p>` : ""}
-              <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;">
+              <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
                 ${c.items
                   .map(
                     (it) => `
-                    <div style="display:flex; align-items:center; gap:8px; font-size:0.82rem; background:#f8fafc; padding:5px 8px; border-radius:8px;">
-                      <img src="${it.product.image_url}" style="width:32px; height:32px; border-radius:6px; object-fit:cover;" />
-                      <div style="flex:1;"><strong>${it.slot_label}:</strong> ${it.product.title}</div>
-                      <span>${formatINR(it.product.final_price)}</span>
+                    <div style="display:flex; align-items:center; gap:10px; font-size:0.86rem; background:#f8fafc; padding:8px; border-radius:10px; border:1px solid var(--border);">
+                      <img src="${it.product.image_url}" style="width:72px; height:72px; border-radius:8px; object-fit:cover; flex-shrink:0; background:#fff;" />
+                      <div style="flex:1;">
+                        <div style="font-size:0.75rem; color:var(--primary); font-weight:700;">${it.slot_label}</div>
+                        <div style="font-weight:700;">${it.product.title}</div>
+                        <div style="font-weight:800; margin-top:2px;">${formatINR(it.product.final_price)}</div>
+                      </div>
                     </div>
                   `
                   )
@@ -308,13 +311,21 @@ function renderCustComboBuilder() {
                       )
                       .join("")}
                   </select>
+                  <div class="combo-photo-picker" title="Tap a photo to select">
+                    ${inStockProducts
+                      .map(
+                        (p) =>
+                          `<img src="${p.image_url}" class="combo-pick-thumb ${String(p.id) === String(selId) ? "active" : ""}" onclick="selectCustSlot('${slot.key}', '${p.id}')" alt="${p.title}" title="${p.title} — ${formatINR(p.final_price)}" />`
+                      )
+                      .join("")}
+                  </div>
                   ${
                     selProd
                       ? `<div class="combo-slot-preview">
-                           <img src="${selProd.image_url}" alt="${selProd.title}" />
-                           <div style="font-size:0.8rem;">
-                             <div style="font-weight:700;">${selProd.title}</div>
-                             <div style="color:var(--primary); font-weight:700;">${formatINR(selProd.final_price)}</div>
+                           <img src="${selProd.image_url}" alt="${selProd.title}" onclick="openProductDetail(${selProd.id})" style="cursor:pointer;" />
+                           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                             <div style="font-weight:700; font-size:0.88rem;">${selProd.title}</div>
+                             <div style="color:var(--primary); font-weight:800; font-size:0.95rem; white-space:nowrap;">${formatINR(selProd.final_price)}</div>
                            </div>
                          </div>`
                       : ""
