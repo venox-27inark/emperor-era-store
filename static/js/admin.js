@@ -1,0 +1,631 @@
+const adminState = {
+  token: localStorage.getItem("admin_token") || "",
+  products: [],
+  orders: [],
+  orderSection: "All",
+  editingImages: [],
+};
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 3000);
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.add("open");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function formatINR(val) {
+  return "₹" + Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function adminFetch(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (adminState.token) {
+    headers["X-Admin-Token"] = adminState.token;
+  }
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || "Request failed");
+  }
+  return data;
+}
+
+async function initAdmin() {
+  if (!adminState.token) return;
+  try {
+    await adminFetch("/api/admin/me");
+    showDashboard();
+  } catch (e) {
+    adminState.token = "";
+    localStorage.removeItem("admin_token");
+  }
+}
+
+async function adminLogin() {
+  const username = document.getElementById("adminUser").value.trim();
+  const password = document.getElementById("adminPass").value;
+  try {
+    const res = await adminFetch("/api/admin/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    });
+    adminState.token = res.token;
+    localStorage.setItem("admin_token", res.token);
+    showDashboard();
+    showToast("Welcome back, Admin!");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function adminLogout() {
+  adminState.token = "";
+  localStorage.removeItem("admin_token");
+  document.getElementById("adminLoginSection").style.display = "block";
+  document.getElementById("adminDashboard").style.display = "none";
+  document.getElementById("adminLogoutBtn").style.display = "none";
+}
+
+async function showDashboard() {
+  document.getElementById("adminLoginSection").style.display = "none";
+  document.getElementById("adminDashboard").style.display = "block";
+  document.getElementById("adminLogoutBtn").style.display = "inline-flex";
+  await Promise.all([loadStats(), loadOrders(), loadAdminProducts(), loadAdminCoupons(), loadStoreSettings()]);
+}
+
+function switchTab(tab) {
+  document.getElementById("tabOrders").style.display = tab === "orders" ? "block" : "none";
+  document.getElementById("tabProducts").style.display = tab === "products" ? "block" : "none";
+  document.getElementById("tabCoupons").style.display = tab === "coupons" ? "block" : "none";
+  document.getElementById("tabAlerts").style.display = tab === "alerts" ? "block" : "none";
+  document.getElementById("tabSettings").style.display = tab === "settings" ? "block" : "none";
+
+  document.getElementById("tabOrdersBtn").className = `btn btn-sm ${tab === "orders" ? "btn-primary" : "btn-outline"}`;
+  document.getElementById("tabProductsBtn").className = `btn btn-sm ${tab === "products" ? "btn-primary" : "btn-outline"}`;
+  document.getElementById("tabCouponsBtn").className = `btn btn-sm ${tab === "coupons" ? "btn-primary" : "btn-outline"}`;
+  document.getElementById("tabAlertsBtn").className = `btn btn-sm ${tab === "alerts" ? "btn-primary" : "btn-outline"}`;
+  document.getElementById("tabSettingsBtn").className = `btn btn-sm ${tab === "settings" ? "btn-primary" : "btn-outline"}`;
+}
+
+async function loadStats() {
+  const s = await adminFetch("/api/admin/stats");
+  document.getElementById("statsGrid").innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Total Revenue</div>
+      <div class="stat-value" style="color:var(--success);">${formatINR(s.total_revenue)}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Orders</div>
+      <div class="stat-value">${s.total_orders}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Pending Orders</div>
+      <div class="stat-value" style="color:var(--accent);">${s.pending_orders}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Out / Low Stock</div>
+      <div class="stat-value" style="color:var(--danger);">${s.out_of_stock} Out <span style="font-size:0.95rem; color:var(--accent);">(${s.low_stock || 0} Low)</span></div>
+    </div>
+  `;
+
+  const alertsBody = document.getElementById("alertsTableBody");
+  alertsBody.innerHTML = (s.recent_alerts || []).length
+    ? s.recent_alerts
+        .map(
+          (a) => `
+          <tr>
+            <td>${a.created_at.replace("T", " ")}</td>
+            <td><strong>${a.order_code}</strong></td>
+            <td>${a.recipient_type} (+91-${a.recipient_phone})</td>
+            <td>${a.channel}</td>
+            <td>${a.message}</td>
+          </tr>
+        `
+        )
+        .join("")
+    : `<tr><td colspan="5" style="text-align:center; color:var(--muted);">No alerts logged yet.</td></tr>`;
+}
+
+function matchesOrderSection(order, section) {
+  const st = order.order_status;
+  if (section === "All") return st === "Awaiting Verification";
+  if (section === "Pending") return st === "Pending";
+  if (section === "Approved") return st === "Approved" || st === "Packed" || st === "Shipped";
+  if (section === "Delivered") return st === "Delivered";
+  if (section === "Cancelled") return st === "Cancelled";
+  return true;
+}
+
+function selectOrderSection(section) {
+  adminState.orderSection = section;
+  renderOrderSectionPills();
+  renderOrdersTable();
+}
+
+function renderOrderSectionPills() {
+  const all = adminState.orders || [];
+  const counts = {
+    All: all.filter((o) => matchesOrderSection(o, "All")).length,
+    Pending: all.filter((o) => matchesOrderSection(o, "Pending")).length,
+    Approved: all.filter((o) => matchesOrderSection(o, "Approved")).length,
+    Delivered: all.filter((o) => matchesOrderSection(o, "Delivered")).length,
+    Cancelled: all.filter((o) => matchesOrderSection(o, "Cancelled")).length,
+  };
+  const defs = [
+    ["All", `📋 New Orders (${counts.All})`],
+    ["Pending", `⏳ Pending (${counts.Pending})`],
+    ["Approved", `✅ Approved (${counts.Approved})`],
+    ["Delivered", `🚚 Delivered (${counts.Delivered})`],
+    ["Cancelled", `❌ Cancelled (${counts.Cancelled})`],
+  ];
+  document.getElementById("orderSectionPills").innerHTML = defs
+    .map(
+      ([key, label]) =>
+        `<button class="cat-pill ${adminState.orderSection === key ? "active" : ""}" onclick="selectOrderSection('${key}')">${label}</button>`
+    )
+    .join("");
+}
+
+async function loadOrders() {
+  const res = await adminFetch("/api/admin/orders?status=All");
+  adminState.orders = res.orders || [];
+  renderOrderSectionPills();
+  renderOrdersTable();
+}
+
+function renderOrdersTable() {
+  const filtered = (adminState.orders || []).filter((o) => matchesOrderSection(o, adminState.orderSection));
+  const tbody = document.getElementById("ordersTableBody");
+
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted);">No orders in "${adminState.orderSection}" section.</td></tr>`;
+    return;
+  }
+
+  const moveOptions = ["Pending", "Approved", "Packed", "Shipped", "Delivered", "Cancelled"];
+  tbody.innerHTML = filtered
+    .map(
+      (o) => `
+      <tr>
+        <td>
+          <strong>${o.order_code}</strong><br/>
+          <span style="font-size:0.78rem; color:var(--muted);">${o.created_at.replace("T", " ")}</span>
+        </td>
+        <td>
+          <strong>${o.customer_name}</strong><br/>
+          <span style="font-size:0.82rem; color:var(--primary);">+91-${o.customer_phone}</span>
+        </td>
+        <td style="max-width:220px; font-size:0.82rem;">${o.shipping_address}</td>
+        <td style="font-size:0.82rem;">
+          ${o.items.map((it) => `<div>• ${it.title} × ${it.quantity}</div>`).join("")}
+        </td>
+        <td>
+          <strong>${formatINR(o.total_amount)}</strong><br/>
+          <span style="font-size:0.78rem; color:var(--muted);">${o.payment_mode} (${o.payment_status})</span>
+          ${o.payment_ref && o.payment_ref !== "COD" ? `<br/><span style="font-size:0.74rem; color:var(--primary);">UTR/Ref: ${o.payment_ref}</span>` : ""}
+          ${o.coupon_code ? `<br/><span style="font-size:0.74rem; color:var(--success);">🎟️ ${o.coupon_code} (-${formatINR(o.discount_amount)})</span>` : ""}
+        </td>
+        <td>
+          <span class="pill pill-${o.order_status === "Approved" ? "Delivered" : o.order_status === "Awaiting Verification" ? "Pending" : o.order_status}">${o.order_status}</span>
+        </td>
+        <td>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <select id="moveSel-${o.order_code}" class="form-control" style="padding:6px; font-size:0.82rem; width:auto;">
+              ${moveOptions.map((st) => `<option value="${st}" ${st === o.order_status ? "selected" : ""}>${st}</option>`).join("")}
+            </select>
+            <button class="btn btn-primary btn-sm" onclick="moveOrderNext('${o.order_code}')">Next →</button>
+          </div>
+        </td>
+        <td>
+          <a class="btn btn-outline btn-sm" href="/invoice/${o.order_code}" target="_blank">🧾 Bill</a>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+async function moveOrderNext(orderCode) {
+  const sel = document.getElementById(`moveSel-${orderCode}`);
+  if (!sel) return;
+  const newStatus = sel.value;
+  try {
+    if (newStatus === "Approved") {
+      await adminFetch(`/api/admin/orders/${orderCode}/verify`, {
+        method: "PATCH",
+        body: JSON.stringify({ action: "approve" }),
+      });
+    } else if (newStatus === "Cancelled") {
+      await adminFetch(`/api/admin/orders/${orderCode}/verify`, {
+        method: "PATCH",
+        body: JSON.stringify({ action: "reject" }),
+      });
+    } else {
+      await adminFetch(`/api/admin/orders/${orderCode}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ order_status: newStatus }),
+      });
+    }
+    showToast(`Order ${orderCode} moved to ${newStatus}!`);
+    await Promise.all([loadOrders(), loadStats()]);
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function updateOrderStatus(orderCode, newStatus) {
+  try {
+    await adminFetch(`/api/admin/orders/${orderCode}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ order_status: newStatus }),
+    });
+    showToast(`Order ${orderCode} marked as ${newStatus}`);
+    await loadStats();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function loadAdminProducts() {
+  const res = await adminFetch("/api/admin/products");
+  adminState.products = res.products || [];
+  const tbody = document.getElementById("productsTableBody");
+  tbody.innerHTML = adminState.products
+    .map(
+      (p) => `
+      <tr>
+        <td>
+          <img src="${p.image_url}" alt="${p.title}" style="width:52px; height:44px; object-fit:cover; border-radius:8px; background:#f1f5f9;" />
+          ${p.images && p.images.length > 1 ? `<div style="font-size:0.72rem; color:var(--primary); font-weight:700;">+${p.images.length - 1} more</div>` : ""}
+        </td>
+        <td>
+          <strong>${p.title}</strong><br/>
+          <span style="font-size:0.78rem; color:var(--muted);">${p.category}</span>
+        </td>
+        <td>
+          <strong>${formatINR(p.final_price)}</strong><br/>
+          <span style="font-size:0.78rem; color:var(--muted);">MRP: ${formatINR(p.price)} (${p.discount_percent}% off)</span>
+        </td>
+        <td>
+          ${
+            p.stock <= 0
+              ? `<span class="pill pill-Cancelled">Out of Stock</span>`
+              : p.stock <= 3
+                ? `<strong>${p.stock}</strong> <span class="pill pill-Pending">Low</span>`
+                : `<strong>${p.stock}</strong>`
+          }
+        </td>
+        <td>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-outline btn-sm" onclick="openProductFormModal(${p.id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteProduct(${p.id})">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+function toggleCustomCategory() {
+  const sel = document.getElementById("pfCategorySelect").value;
+  document.getElementById("pfCategoryCustom").style.display = sel === "__custom__" ? "block" : "none";
+}
+
+function setCategoryInputs(catVal) {
+  const selectEl = document.getElementById("pfCategorySelect");
+  const customEl = document.getElementById("pfCategoryCustom");
+  const options = Array.from(selectEl.options).map((o) => o.value);
+  if (options.includes(catVal) && catVal !== "__custom__") {
+    selectEl.value = catVal;
+    customEl.style.display = "none";
+    customEl.value = "";
+  } else {
+    selectEl.value = "__custom__";
+    customEl.style.display = "block";
+    customEl.value = catVal || "";
+  }
+}
+
+function getSelectedCategoryValue() {
+  const sel = document.getElementById("pfCategorySelect").value;
+  if (sel === "__custom__") {
+    return document.getElementById("pfCategoryCustom").value.trim() || "General";
+  }
+  return sel;
+}
+
+function renderAdminPhotoGallery() {
+  const wrap = document.getElementById("pfPhotoGallery");
+  if (!adminState.editingImages.length) {
+    wrap.innerHTML = `<span style="font-size:0.8rem; color:var(--muted);">No photos attached yet (default icon will be used).</span>`;
+    return;
+  }
+  wrap.innerHTML = adminState.editingImages
+    .map(
+      (url, idx) => `
+      <div class="admin-photo-item">
+        <img src="${url}" alt="Photo ${idx + 1}" />
+        <button type="button" class="admin-photo-remove" onclick="removeEditingPhoto(${idx})">×</button>
+        ${idx === 0 ? `<div class="admin-photo-cover">Cover</div>` : ""}
+      </div>
+    `
+    )
+    .join("");
+}
+
+function removeEditingPhoto(idx) {
+  adminState.editingImages.splice(idx, 1);
+  renderAdminPhotoGallery();
+}
+
+function addPhotoUrl() {
+  const input = document.getElementById("pfImageUrl");
+  const url = input.value.trim();
+  if (!url) return;
+  if (!adminState.editingImages.includes(url)) {
+    adminState.editingImages.push(url);
+  }
+  input.value = "";
+  renderAdminPhotoGallery();
+}
+
+function openProductFormModal(productId = null) {
+  document.getElementById("pfImageFile").value = "";
+  document.getElementById("pfImageUrl").value = "";
+  if (productId) {
+    const p = adminState.products.find((x) => x.id === productId);
+    if (!p) return;
+    document.getElementById("prodFormTitle").textContent = "Edit Product";
+    document.getElementById("pfId").value = p.id;
+    document.getElementById("pfTitle").value = p.title;
+    setCategoryInputs(p.category);
+    document.getElementById("pfStock").value = p.stock;
+    document.getElementById("pfPrice").value = p.price;
+    document.getElementById("pfDiscount").value = p.discount_percent;
+    document.getElementById("pfSizes").value = (p.sizes || []).join(", ");
+    document.getElementById("pfDesc").value = p.description;
+    adminState.editingImages = [...(p.images && p.images.length ? p.images : p.image_url ? [p.image_url] : [])];
+  } else {
+    document.getElementById("prodFormTitle").textContent = "Add New Product";
+    document.getElementById("pfId").value = "";
+    document.getElementById("pfTitle").value = "";
+    setCategoryInputs("Men's Clothing");
+    document.getElementById("pfStock").value = 10;
+    document.getElementById("pfPrice").value = "";
+    document.getElementById("pfDiscount").value = 0;
+    document.getElementById("pfSizes").value = "";
+    document.getElementById("pfDesc").value = "";
+    adminState.editingImages = [];
+  }
+  renderAdminPhotoGallery();
+  openModal("prodFormModal");
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadProductImages() {
+  const input = document.getElementById("pfImageFile");
+  if (!input.files.length) return;
+  let uploaded = 0;
+  for (const file of Array.from(input.files)) {
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const res = await adminFetch("/api/admin/upload-image", {
+        method: "POST",
+        body: JSON.stringify({ filename: file.name, data_url: dataUrl }),
+      });
+      adminState.editingImages.push(res.image_url);
+      uploaded++;
+      renderAdminPhotoGallery();
+    } catch (err) {
+      showToast(err.message);
+    }
+  }
+  input.value = "";
+  if (uploaded > 0) {
+    showToast(`${uploaded} photo(s) attached!`);
+  }
+}
+
+async function saveProduct() {
+  const id = document.getElementById("pfId").value;
+  const extraUrl = document.getElementById("pfImageUrl").value.trim();
+  const images = [...adminState.editingImages];
+  if (extraUrl && !images.includes(extraUrl)) {
+    images.push(extraUrl);
+  }
+  const payload = {
+    title: document.getElementById("pfTitle").value.trim(),
+    category: getSelectedCategoryValue(),
+    stock: parseInt(document.getElementById("pfStock").value || "0", 10),
+    price: parseFloat(document.getElementById("pfPrice").value || "0"),
+    discount_percent: parseFloat(document.getElementById("pfDiscount").value || "0"),
+    sizes: document
+      .getElementById("pfSizes")
+      .value.split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    description: document.getElementById("pfDesc").value.trim(),
+    image_url: images[0] || "",
+    images,
+  };
+
+  try {
+    if (id) {
+      await adminFetch(`/api/admin/products/${id}`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      showToast("Product updated!");
+    } else {
+      await adminFetch("/api/admin/products", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      showToast("Product added!");
+    }
+    closeModal("prodFormModal");
+    await Promise.all([loadAdminProducts(), loadStats()]);
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function deleteProduct(id) {
+  if (!confirm("Delete this product from storefront?")) return;
+  try {
+    await adminFetch(`/api/admin/products/${id}`, { method: "DELETE" });
+    showToast("Product deleted");
+    await Promise.all([loadAdminProducts(), loadStats()]);
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function loadAdminCoupons() {
+  const res = await adminFetch("/api/admin/coupons");
+  const coupons = res.coupons || [];
+  const tbody = document.getElementById("couponsTableBody");
+  if (!coupons.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">No coupons created yet.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = coupons
+    .map(
+      (c) => `
+      <tr>
+        <td><strong>${c.code}</strong></td>
+        <td>${c.discount_type === "PERCENT" ? `${c.discount_value}% OFF` : `${formatINR(c.discount_value)} FLAT OFF`}</td>
+        <td>${formatINR(c.min_order)}</td>
+        <td>
+          ${c.is_approved ? `<span class="pill pill-Delivered">Approved</span>` : `<span class="pill pill-Pending">Pending / Disabled</span>`}
+        </td>
+        <td>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn ${c.is_approved ? "btn-outline" : "btn-success"} btn-sm" onclick="toggleApproveCoupon(${c.id}, ${c.is_approved ? "false" : "true"})">
+              ${c.is_approved ? "Disable" : "Approve"}
+            </button>
+            <button class="btn btn-danger btn-sm" onclick="deleteCoupon(${c.id})">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+async function createCoupon() {
+  const payload = {
+    code: document.getElementById("cpCode").value.trim().toUpperCase(),
+    discount_type: document.getElementById("cpType").value,
+    discount_value: parseFloat(document.getElementById("cpValue").value || "0"),
+    min_order: parseFloat(document.getElementById("cpMinOrder").value || "0"),
+    is_approved: document.getElementById("cpApproved").checked,
+  };
+  try {
+    await adminFetch("/api/admin/coupons", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    document.getElementById("cpCode").value = "";
+    document.getElementById("cpValue").value = "";
+    showToast("Coupon created!");
+    await loadAdminCoupons();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function toggleApproveCoupon(id, approve) {
+  try {
+    await adminFetch(`/api/admin/coupons/${id}/approve`, {
+      method: "PATCH",
+      body: JSON.stringify({ is_approved: approve }),
+    });
+    showToast(approve ? "Coupon approved!" : "Coupon disabled!");
+    await loadAdminCoupons();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function deleteCoupon(id) {
+  if (!confirm("Delete this coupon?")) return;
+  try {
+    await adminFetch(`/api/admin/coupons/${id}`, { method: "DELETE" });
+    showToast("Coupon deleted");
+    await loadAdminCoupons();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function loadStoreSettings() {
+  const s = await adminFetch("/api/admin/settings");
+  document.getElementById("setShopName").value = s.shop_name || "";
+  document.getElementById("setUpiId").value = s.upi_id || "";
+  document.getElementById("setWhatsapp").value = s.whatsapp_number || "";
+  document.getElementById("setCodCharge").value = s.cod_delivery_charge ?? 49;
+  document.getElementById("setNewPass").value = "";
+}
+
+async function saveStoreSettings() {
+  const payload = {
+    shop_name: document.getElementById("setShopName").value.trim(),
+    upi_id: document.getElementById("setUpiId").value.trim(),
+    whatsapp_number: document.getElementById("setWhatsapp").value.trim(),
+    cod_delivery_charge: parseFloat(document.getElementById("setCodCharge").value || "0"),
+    new_admin_password: document.getElementById("setNewPass").value,
+  };
+  try {
+    await adminFetch("/api/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+    document.getElementById("setNewPass").value = "";
+    showToast("Store settings saved!");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function exportOrdersCsv() {
+  try {
+    const res = await fetch("/api/admin/orders/export", {
+      headers: { "X-Admin-Token": adminState.token },
+    });
+    if (!res.ok) throw new Error("Export failed");
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "emperor_era_orders.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+initAdmin();

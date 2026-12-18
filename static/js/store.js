@@ -1,0 +1,806 @@
+const state = {
+  token: localStorage.getItem("cust_token") || "",
+  user: null,
+  addresses: [],
+  products: [],
+  categories: [],
+  selectedCategory: "All",
+  cart: { items: [], subtotal: 0, total_items: 0, cod_delivery_charge: 49 },
+  pendingAction: null,
+  selectedAddressId: null,
+  useNewAddress: true,
+  paymentMode: "ONLINE",
+  codCharge: 49,
+  upiId: "hemant279@ptaxis",
+  upiQrUrl: "/static/images/upi-qr.jpg",
+  whatsappNumber: "9876543210",
+  selectedDetailSize: "",
+  appliedCoupon: null,
+  otpPhone: "",
+};
+
+let searchTimer = null;
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 3000);
+}
+
+function openModal(id) {
+  document.getElementById(id).classList.add("open");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function formatINR(val) {
+  return "₹" + Number(val || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function apiFetch(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (!(options.body instanceof FormData) && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+  if (state.token) {
+    headers["Authorization"] = `Bearer ${state.token}`;
+  }
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.detail || "Something went wrong");
+  }
+  return data;
+}
+
+async function init() {
+  try {
+    const cfg = await apiFetch("/api/config");
+    state.codCharge = cfg.cod_delivery_charge;
+    state.upiId = cfg.upi_id || "hemant279@ptaxis";
+    state.upiQrUrl = cfg.upi_qr_url || "/static/images/upi-qr.jpg";
+    state.whatsappNumber = cfg.whatsapp_number || "9876543210";
+    const waBtn = document.getElementById("whatsappFloatBtn");
+    if (waBtn && state.whatsappNumber) {
+      const cleanWa = state.whatsappNumber.replace(/\D/g, "");
+      const waNum = cleanWa.length === 10 ? `91${cleanWa}` : cleanWa;
+      waBtn.href = `https://wa.me/${waNum}?text=${encodeURIComponent("Hi Emperor Era, I need help with an order.")}`;
+    }
+    document.getElementById("codFeeHint").textContent = state.codCharge;
+    document.querySelectorAll(".codFeeText").forEach((el) => (el.textContent = state.codCharge));
+  } catch (e) {}
+
+  await loadProducts();
+  if (state.token) {
+    await restoreSession();
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const trackCode = params.get("track");
+  if (trackCode) {
+    document.getElementById("trackInput").value = trackCode;
+    openTrackModal();
+    trackOrderById();
+  }
+}
+
+async function restoreSession() {
+  try {
+    const me = await apiFetch("/api/auth/me");
+    state.user = me.user;
+    state.addresses = me.addresses || [];
+    updateAuthUI();
+    await loadCart();
+  } catch (e) {
+    state.token = "";
+    state.user = null;
+    localStorage.removeItem("cust_token");
+    updateAuthUI();
+  }
+}
+
+function updateAuthUI() {
+  const authBtn = document.getElementById("authBtn");
+  const myOrdersBtn = document.getElementById("myOrdersBtn");
+  if (state.user) {
+    authBtn.textContent = `👤 +91-${state.user.phone} (Logout)`;
+    authBtn.onclick = logoutUser;
+    myOrdersBtn.style.display = "inline-flex";
+  } else {
+    authBtn.textContent = "📱 Login";
+    authBtn.onclick = openOtpModal;
+    myOrdersBtn.style.display = "none";
+  }
+}
+
+async function logoutUser() {
+  try {
+    await apiFetch("/api/auth/logout", { method: "POST" });
+  } catch (e) {}
+  state.token = "";
+  state.user = null;
+  state.addresses = [];
+  state.cart = { items: [], subtotal: 0, total_items: 0, cod_delivery_charge: state.codCharge };
+  localStorage.removeItem("cust_token");
+  updateAuthUI();
+  renderCartUI();
+  showToast("Logged out");
+}
+
+function debouncedLoadProducts() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadProducts, 250);
+}
+
+async function loadProducts() {
+  const search = document.getElementById("searchInput").value.trim();
+  const q = new URLSearchParams();
+  if (search) q.set("search", search);
+  if (state.selectedCategory && state.selectedCategory !== "All") q.set("category", state.selectedCategory);
+
+  const data = await apiFetch(`/api/products?${q.toString()}`);
+  state.products = data.products;
+  state.categories = data.categories || [];
+  renderCategoryPills();
+  renderProducts();
+}
+
+const CATEGORY_ICONS = {
+  "All": "🛍️",
+  "Men's Clothing": "👔",
+  "Women's Clothing": "👗",
+  "Accessories": "🕶️",
+  "Electronics": "🎧",
+  "Home & Kitchen": "🏠",
+  "Bags & Travel": "🎒",
+};
+
+function renderCategoryPills() {
+  const wrap = document.getElementById("categoryPills");
+  const grid = document.getElementById("categoryGrid");
+  const baseCats = ["Men's Clothing", "Women's Clothing", "Accessories", "Electronics", "Home & Kitchen"];
+  const merged = Array.from(new Set([...baseCats, ...state.categories]));
+  const cats = ["All", ...merged];
+
+  wrap.innerHTML = cats
+    .map(
+      (c) =>
+        `<button class="cat-pill ${c === state.selectedCategory ? "active" : ""}" onclick="selectCategory('${c.replace(/'/g, "\\'")}')">${c}</button>`
+    )
+    .join("");
+
+  if (grid) {
+    grid.innerHTML = cats
+      .map(
+        (c) => `
+        <div class="category-card ${c === state.selectedCategory ? "active" : ""}" onclick="selectCategory('${c.replace(/'/g, "\\'")}')">
+          <span class="category-icon">${CATEGORY_ICONS[c] || "📦"}</span>
+          <span class="category-name">${c}</span>
+        </div>
+      `
+      )
+      .join("");
+  }
+}
+
+function selectCategory(cat) {
+  state.selectedCategory = cat;
+  loadProducts();
+}
+
+function renderProducts() {
+  const grid = document.getElementById("productGrid");
+  if (!state.products.length) {
+    grid.innerHTML = `<p style="color:var(--muted);">No products found.</p>`;
+    return;
+  }
+
+  grid.innerHTML = state.products
+    .map((p) => {
+      const oos = p.stock <= 0;
+      const hasDiscount = p.discount_percent > 0;
+      return `
+        <article class="product-card">
+          <div class="product-img-wrap" onclick="openProductDetail(${p.id})">
+            <img src="${p.image_url}" alt="${p.title}" />
+            ${hasDiscount ? `<span class="badge-discount">${Math.round(p.discount_percent)}% OFF</span>` : ""}
+            ${p.images && p.images.length > 1 ? `<span class="badge-photos">📷 ${p.images.length}</span>` : ""}
+            ${oos ? `<div class="badge-oos">OUT OF STOCK</div>` : ""}
+          </div>
+          <div class="product-body">
+            <span class="product-cat">${p.category}</span>
+            <h3 class="product-title" onclick="openProductDetail(${p.id})">${p.title}</h3>
+            <p class="product-desc">${p.description}</p>
+            <div class="price-row">
+              <span class="price-final">${formatINR(p.final_price)}</span>
+              ${hasDiscount ? `<span class="price-mrp">${formatINR(p.price)}</span>` : ""}
+            </div>
+            <div class="stock-note">${oos ? "Currently unavailable" : `${p.stock} left in stock`}</div>
+            <div class="card-actions">
+              <button class="btn btn-outline btn-sm" ${oos ? "disabled" : ""} onclick="handleAction('add', ${p.id})">
+                + Add to Cart
+              </button>
+              <button class="btn btn-primary btn-sm" ${oos ? "disabled" : ""} onclick="handleAction('buy', ${p.id})">
+                Buy Now
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+function selectDetailPhoto(url, thumbEl) {
+  const mainImg = document.getElementById("pmMainImg");
+  if (mainImg) mainImg.src = url;
+  document.querySelectorAll("#pmThumbs .gallery-thumb").forEach((el) => el.classList.remove("active"));
+  if (thumbEl) thumbEl.classList.add("active");
+}
+
+function selectDetailSize(size, el) {
+  state.selectedDetailSize = size;
+  document.querySelectorAll("#pmSizes .size-pill").forEach((x) => x.classList.remove("active"));
+  if (el) el.classList.add("active");
+}
+
+function openProductDetail(productId) {
+  const p = state.products.find((x) => x.id === productId);
+  if (!p) return;
+  const oos = p.stock <= 0;
+  const photos = p.images && p.images.length ? p.images : [p.image_url];
+  const sizes = p.sizes || [];
+  state.selectedDetailSize = sizes.length ? sizes[0] : "";
+  document.getElementById("pmTitle").textContent = p.title;
+  document.getElementById("pmBody").innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:16px; align-items:start;">
+      <div>
+        <img id="pmMainImg" src="${photos[0]}" alt="${p.title}" style="width:100%; max-height:300px; object-fit:cover; border-radius:12px; background:#f1f5f9;" />
+        ${
+          photos.length > 1
+            ? `<div class="gallery-thumbs" id="pmThumbs">
+                ${photos
+                  .map(
+                    (url, i) =>
+                      `<img src="${url}" class="gallery-thumb ${i === 0 ? "active" : ""}" onclick="selectDetailPhoto('${url}', this)" alt="Photo ${i + 1}" />`
+                  )
+                  .join("")}
+              </div>`
+            : ""
+        }
+      </div>
+      <div>
+        <span class="product-cat">${p.category}</span>
+        <h2 style="margin:6px 0;">${p.title}</h2>
+        <div class="price-row" style="margin:8px 0;">
+          <span class="price-final" style="font-size:1.4rem;">${formatINR(p.final_price)}</span>
+          ${p.discount_percent > 0 ? `<span class="price-mrp">${formatINR(p.price)}</span>` : ""}
+        </div>
+        <p style="color:var(--muted); font-size:0.92rem; margin-bottom:12px;">${p.description}</p>
+        ${
+          sizes.length
+            ? `<div style="margin-bottom:10px;">
+                 <div style="font-size:0.84rem; font-weight:700; margin-bottom:6px;">Select Size:</div>
+                 <div class="size-pills" id="pmSizes">
+                   ${sizes
+                     .map(
+                       (s, i) =>
+                         `<button type="button" class="size-pill ${i === 0 ? "active" : ""}" onclick="selectDetailSize('${s}', this)">${s}</button>`
+                     )
+                     .join("")}
+                 </div>
+               </div>`
+            : ""
+        }
+        <p style="font-size:0.86rem; font-weight:600; margin-bottom:14px; color:${oos ? "var(--danger)" : "var(--success)"};">
+          ${oos ? "Out of Stock" : `In Stock (${p.stock} units available)`}
+        </p>
+        <div class="card-actions">
+          <button class="btn btn-outline" ${oos ? "disabled" : ""} onclick="closeModal('productModal'); handleAction('add', ${p.id}, state.selectedDetailSize)">
+            + Add to Cart
+          </button>
+          <button class="btn btn-primary" ${oos ? "disabled" : ""} onclick="closeModal('productModal'); handleAction('buy', ${p.id}, state.selectedDetailSize)">
+            Buy Now
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+  openModal("productModal");
+}
+
+// -------------------- Phone + OTP Flow --------------------
+
+async function handleAction(type, productId, chosenSize = null) {
+  const p = state.products.find((x) => x.id === productId);
+  const sizeToUse = chosenSize !== null ? chosenSize : (p && p.sizes && p.sizes.length ? p.sizes[0] : "");
+  if (!state.token) {
+    state.pendingAction = { type, productId, selectedSize: sizeToUse };
+    openOtpModal();
+    return;
+  }
+  await executeCartAction(type, productId, sizeToUse);
+}
+
+async function executeCartAction(type, productId, selectedSize = "") {
+  try {
+    state.cart = await apiFetch("/api/cart/add", {
+      method: "POST",
+      body: JSON.stringify({ product_id: productId, quantity: 1, selected_size: selectedSize || "" }),
+    });
+    renderCartUI();
+    if (type === "buy") {
+      openCheckoutModal();
+    } else {
+      showToast("Added to cart!");
+      openCartDrawer();
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function openOtpModal() {
+  resetOtpStep();
+  openModal("otpModal");
+}
+
+function resetOtpStep() {
+  document.getElementById("otpStep1").style.display = "block";
+  document.getElementById("otpStep2").style.display = "none";
+  document.getElementById("otpCodeInput").value = "";
+}
+
+async function sendOtp() {
+  const phone = document.getElementById("otpPhoneInput").value.trim();
+  try {
+    const res = await apiFetch("/api/auth/send-otp", {
+      method: "POST",
+      body: JSON.stringify({ phone }),
+    });
+    state.otpPhone = phone.replace(/\D/g, "").slice(-10);
+    document.getElementById("otpStep1").style.display = "none";
+    document.getElementById("otpStep2").style.display = "block";
+    document.getElementById("demoOtpBanner").innerHTML =
+      `<strong>Test Mode SMS:</strong> Your OTP for +91-${state.otpPhone} is <strong>${res.demo_otp}</strong>`;
+    document.getElementById("otpCodeInput").value = res.demo_otp;
+    showToast("OTP sent!");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+async function verifyOtp() {
+  const otp = document.getElementById("otpCodeInput").value.trim();
+  try {
+    const res = await apiFetch("/api/auth/verify-otp", {
+      method: "POST",
+      body: JSON.stringify({ phone: state.otpPhone, otp }),
+    });
+    state.token = res.token;
+    state.user = res.user;
+    state.addresses = res.addresses || [];
+    localStorage.setItem("cust_token", state.token);
+    updateAuthUI();
+    closeModal("otpModal");
+    await loadCart();
+    showToast("Mobile verified!");
+
+    if (state.pendingAction) {
+      const act = state.pendingAction;
+      state.pendingAction = null;
+      await executeCartAction(act.type, act.productId, act.selectedSize || "");
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+// -------------------- Cart Drawer --------------------
+
+async function loadCart() {
+  if (!state.token) return;
+  state.cart = await apiFetch("/api/cart");
+  renderCartUI();
+}
+
+function renderCartUI() {
+  document.getElementById("cartCount").textContent = state.cart.total_items || 0;
+  document.getElementById("cartSubtotal").textContent = formatINR(state.cart.subtotal || 0);
+  const list = document.getElementById("cartItemsList");
+  const checkoutBtn = document.getElementById("proceedCheckoutBtn");
+
+  if (!state.cart.items || !state.cart.items.length) {
+    list.innerHTML = `<p style="color:var(--muted); text-align:center; margin-top:40px;">Your cart is empty.</p>`;
+    checkoutBtn.disabled = true;
+    return;
+  }
+
+  checkoutBtn.disabled = false;
+  list.innerHTML = state.cart.items
+    .map(
+      (item) => `
+      <div class="cart-item">
+        <img src="${item.image_url}" alt="${item.title}" />
+        <div style="flex:1;">
+          <div style="font-weight:700; font-size:0.92rem;">${item.title}${item.selected_size ? ` <span style="color:var(--primary); font-size:0.8rem;">(Size: ${item.selected_size})</span>` : ""}</div>
+          <div style="font-size:0.85rem; color:var(--muted);">${formatINR(item.unit_price)} × ${item.quantity} = <strong>${formatINR(item.line_total)}</strong></div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:6px;">
+            <div class="qty-controls">
+              <button onclick="updateCartQty(${item.product_id}, ${item.quantity - 1}, '${item.selected_size || ""}')">−</button>
+              <span>${item.quantity}</span>
+              <button onclick="updateCartQty(${item.product_id}, ${item.quantity + 1}, '${item.selected_size || ""}')">+</button>
+            </div>
+            <button class="btn btn-outline btn-sm" style="color:var(--danger);" onclick="updateCartQty(${item.product_id}, 0, '${item.selected_size || ""}')">Remove</button>
+          </div>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+}
+
+async function updateCartQty(productId, qty, selectedSize = "") {
+  try {
+    state.cart = await apiFetch("/api/cart/update", {
+      method: "POST",
+      body: JSON.stringify({ product_id: productId, quantity: Math.max(0, qty), selected_size: selectedSize }),
+    });
+    renderCartUI();
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function openCartDrawer() {
+  if (!state.token) {
+    openOtpModal();
+    return;
+  }
+  renderCartUI();
+  document.getElementById("cartDrawerBackdrop").classList.add("open");
+}
+
+function closeCartDrawer() {
+  document.getElementById("cartDrawerBackdrop").classList.remove("open");
+}
+
+function closeCartOnBackdrop(e) {
+  if (e.target.id === "cartDrawerBackdrop") closeCartDrawer();
+}
+
+// -------------------- Checkout & Payment --------------------
+
+function openCheckoutModal() {
+  closeCartDrawer();
+  if (!state.cart.items.length) {
+    showToast("Your cart is empty");
+    return;
+  }
+
+  const savedWrap = document.getElementById("savedAddressesWrap");
+  const savedList = document.getElementById("savedAddressesList");
+  if (state.addresses.length > 0) {
+    savedWrap.style.display = "block";
+    state.selectedAddressId = state.addresses[0].id;
+    state.useNewAddress = false;
+    document.getElementById("addressFormWrap").style.display = "none";
+    savedList.innerHTML = state.addresses
+      .map(
+        (a, i) => `
+        <label class="pay-option ${i === 0 ? "selected" : ""}" onclick="selectSavedAddress(${a.id}, this)">
+          <input type="radio" name="savedAddr" ${i === 0 ? "checked" : ""} />
+          <div style="font-size:0.86rem;">
+            <strong>${a.full_name}</strong> (+91-${a.phone})<br/>
+            ${a.house_street}${a.landmark ? ", " + a.landmark : ""}, ${a.city}, ${a.state} - <strong>${a.pincode}</strong>
+          </div>
+        </label>
+      `
+      )
+      .join("");
+  } else {
+    savedWrap.style.display = "none";
+    state.useNewAddress = true;
+    document.getElementById("addressFormWrap").style.display = "block";
+    if (state.user && !document.getElementById("addrPhone").value) {
+      document.getElementById("addrPhone").value = state.user.phone;
+    }
+  }
+
+  selectPaymentMode("ONLINE");
+  openModal("checkoutModal");
+}
+
+function selectSavedAddress(addrId, el) {
+  state.selectedAddressId = addrId;
+  state.useNewAddress = false;
+  document.getElementById("addressFormWrap").style.display = "none";
+  document.querySelectorAll("#savedAddressesList .pay-option").forEach((x) => x.classList.remove("selected"));
+  el.classList.add("selected");
+}
+
+function toggleNewAddressForm(show) {
+  state.useNewAddress = show;
+  state.selectedAddressId = null;
+  document.getElementById("addressFormWrap").style.display = show ? "block" : "none";
+  if (show && state.user && !document.getElementById("addrPhone").value) {
+    document.getElementById("addrPhone").value = state.user.phone;
+  }
+}
+
+function getPayableTotal() {
+  const sub = state.cart.subtotal || 0;
+  const disc = state.appliedCoupon ? state.appliedCoupon.discount_amount : 0;
+  const del = state.paymentMode === "ONLINE" ? 0 : state.codCharge;
+  return Math.max(0, sub - disc) + del;
+}
+
+function selectPaymentMode(mode) {
+  state.paymentMode = mode;
+  document.getElementById("payOptOnline").classList.toggle("selected", mode === "ONLINE");
+  document.getElementById("payOptCod").classList.toggle("selected", mode === "COD");
+  document.querySelector("#payOptOnline input").checked = mode === "ONLINE";
+  document.querySelector("#payOptCod input").checked = mode === "COD";
+
+  const sub = state.cart.subtotal || 0;
+  const disc = state.appliedCoupon ? state.appliedCoupon.discount_amount : 0;
+  const del = mode === "ONLINE" ? 0 : state.codCharge;
+  const total = Math.max(0, sub - disc) + del;
+
+  document.getElementById("coSubtotal").textContent = formatINR(sub);
+  const discRow = document.getElementById("coDiscountRow");
+  if (disc > 0 && state.appliedCoupon) {
+    discRow.style.display = "flex";
+    document.getElementById("coDiscountLabel").textContent = `Coupon (${state.appliedCoupon.code})`;
+    document.getElementById("coDiscountVal").textContent = `-${formatINR(disc)}`;
+  } else {
+    discRow.style.display = "none";
+  }
+  document.getElementById("coDelivery").textContent = del === 0 ? "FREE" : formatINR(del);
+  document.getElementById("coTotal").textContent = formatINR(total);
+  document.getElementById("placeOrderBtn").textContent =
+    mode === "ONLINE" ? `Pay ${formatINR(total)} Online` : `Place COD Order (${formatINR(total)})`;
+}
+
+async function applyCouponCode() {
+  const code = document.getElementById("couponInput").value.trim().toUpperCase();
+  const msgEl = document.getElementById("couponMsg");
+  if (!code) {
+    msgEl.innerHTML = `<span style="color:var(--danger);">Please enter a coupon code.</span>`;
+    return;
+  }
+  try {
+    const res = await apiFetch("/api/coupons/apply", {
+      method: "POST",
+      body: JSON.stringify({ code, subtotal: state.cart.subtotal || 0 }),
+    });
+    state.appliedCoupon = res;
+    msgEl.innerHTML = `<span style="color:var(--success); font-weight:600;">✅ ${res.message}</span>`;
+    document.getElementById("applyCouponBtn").style.display = "none";
+    document.getElementById("removeCouponBtn").style.display = "inline-flex";
+    selectPaymentMode(state.paymentMode);
+  } catch (err) {
+    state.appliedCoupon = null;
+    msgEl.innerHTML = `<span style="color:var(--danger);">${err.message}</span>`;
+    selectPaymentMode(state.paymentMode);
+  }
+}
+
+function removeCouponCode() {
+  state.appliedCoupon = null;
+  document.getElementById("couponInput").value = "";
+  document.getElementById("couponMsg").innerHTML = "";
+  document.getElementById("applyCouponBtn").style.display = "inline-flex";
+  document.getElementById("removeCouponBtn").style.display = "none";
+  selectPaymentMode(state.paymentMode);
+}
+
+function collectAddressPayload() {
+  if (!state.useNewAddress && state.selectedAddressId) {
+    return { address_id: state.selectedAddressId };
+  }
+  const address = {
+    full_name: document.getElementById("addrName").value.trim(),
+    phone: document.getElementById("addrPhone").value.trim(),
+    house_street: document.getElementById("addrStreet").value.trim(),
+    landmark: document.getElementById("addrLandmark").value.trim(),
+    city: document.getElementById("addrCity").value.trim(),
+    state: document.getElementById("addrState").value.trim(),
+    pincode: document.getElementById("addrPincode").value.trim(),
+  };
+  if (!address.full_name || !address.phone || !address.house_street || !address.city || !address.state || !address.pincode) {
+    throw new Error("Please fill all required address fields.");
+  }
+  return { address };
+}
+
+async function handlePlaceOrder() {
+  try {
+    collectAddressPayload();
+    if (state.paymentMode === "ONLINE") {
+      const payable = getPayableTotal();
+      document.getElementById("gwAmount").textContent = formatINR(payable);
+      document.getElementById("gwQrImg").src = state.upiQrUrl;
+      document.getElementById("gwUpiId").textContent = state.upiId;
+      document.getElementById("gwUtrInput").value = "";
+      document.getElementById("gwUpiDeepLink").href =
+        `upi://pay?pa=${encodeURIComponent(state.upiId)}&pn=${encodeURIComponent("Emperor Era")}&am=${payable.toFixed(2)}&cu=INR`;
+      openModal("gatewayModal");
+    } else {
+      await submitOrder("COD", "Cash on Delivery", "");
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+function copyUpiId() {
+  navigator.clipboard?.writeText(state.upiId).then(
+    () => showToast(`Copied: ${state.upiId}`),
+    () => showToast(`UPI ID: ${state.upiId}`)
+  );
+}
+
+async function confirmOnlinePayment() {
+  const utr = document.getElementById("gwUtrInput").value.trim();
+  if (utr.length < 8) {
+    showToast("Please enter a valid UPI UTR / Transaction ID (min 8 characters).");
+    return;
+  }
+  closeModal("gatewayModal");
+  await submitOrder("ONLINE", "UPI QR", utr);
+}
+
+async function submitOrder(paymentMode, detail, paymentRef) {
+  try {
+    const addrPart = collectAddressPayload();
+    const res = await apiFetch("/api/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        ...addrPart,
+        payment_mode: paymentMode,
+        payment_method_detail: detail,
+        payment_ref: paymentRef,
+        coupon_code: state.appliedCoupon ? state.appliedCoupon.code : "",
+      }),
+    });
+
+    removeCouponCode();
+
+    closeModal("checkoutModal");
+    await restoreSession(); // refresh saved addresses & empty cart
+    await loadProducts();   // refresh stock counts
+
+    const order = res.order;
+    const waText = encodeURIComponent(order.customer_alert);
+    document.getElementById("confirmBody").innerHTML = `
+      <div class="info-box">
+        <strong>⏳ Order Received — Awaiting Verification!</strong><br/>
+        Thank you, ${order.customer_name}. We are verifying your ${order.payment_mode === "ONLINE" ? `UPI payment (Ref: <strong>${order.payment_ref}</strong>)` : "COD order"} before accepting it.
+      </div>
+      <p style="margin-bottom:8px;">Order ID: <strong style="font-size:1.15rem; color:var(--primary);">${order.order_code}</strong></p>
+      <p style="font-size:0.9rem; color:var(--muted); margin-bottom:12px;">
+        Total Amount: <strong>${formatINR(order.total_amount)}</strong> (${order.payment_mode}) • Status: <strong>${order.order_status}</strong>
+      </p>
+      <div class="info-box">
+        <strong>📲 WhatsApp / SMS Alert Sent:</strong><br/>
+        ${order.customer_alert}
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+        <a class="btn btn-primary" href="/invoice/${order.order_code}" target="_blank">🧾 Download / Print Bill (PDF)</a>
+        <button class="btn btn-outline" onclick="closeModal('confirmModal'); document.getElementById('trackInput').value='${order.order_code}'; openTrackModal(); trackOrderById();">
+          📦 Track Order
+        </button>
+        <a class="btn btn-outline" href="https://wa.me/?text=${waText}" target="_blank">💬 Share on WhatsApp</a>
+      </div>
+    `;
+    openModal("confirmModal");
+  } catch (err) {
+    showToast(err.message);
+  }
+}
+
+// -------------------- Order Tracking & My Orders --------------------
+
+function openTrackModal() {
+  openModal("trackModal");
+}
+
+function renderStatusStepper(status) {
+  const steps = ["Awaiting Verification", "Pending", "Approved", "Packed", "Shipped", "Delivered"];
+  if (status === "Cancelled") {
+    return `<div class="info-box" style="background:#fee2e2; color:#991b1b; border-color:#fecaca;">This order was Cancelled.</div>`;
+  }
+  const idx = steps.indexOf(status);
+  return `
+    <div class="status-steps">
+      ${steps
+        .map(
+          (s, i) => `
+          <div class="status-step ${i <= idx ? "done" : ""}">
+            <div class="status-dot">${i <= idx ? "✓" : i + 1}</div>
+            <div>${s}</div>
+          </div>
+        `
+        )
+        .join("")}
+    </div>
+  `;
+}
+
+async function trackOrderById() {
+  const code = document.getElementById("trackInput").value.trim().toUpperCase();
+  const out = document.getElementById("trackResult");
+  if (!code) {
+    out.innerHTML = `<p style="color:var(--danger);">Please enter an Order ID.</p>`;
+    return;
+  }
+  try {
+    const res = await apiFetch(`/api/orders/track/${encodeURIComponent(code)}`);
+    const o = res.order;
+    out.innerHTML = `
+      <div style="border:1px solid var(--border); border-radius:12px; padding:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong>${o.order_code}</strong>
+          <span class="pill pill-${o.order_status}">${o.order_status}</span>
+        </div>
+        ${renderStatusStepper(o.order_status)}
+        <p style="font-size:0.86rem; color:var(--muted); margin-bottom:8px;">
+          Deliver to: <strong>${o.customer_name}</strong> (+91-${o.customer_phone})<br/>
+          ${o.shipping_address}
+        </p>
+        <div style="font-size:0.86rem; margin-bottom:10px;">
+          ${o.items.map((it) => `<div>• ${it.title} × ${it.quantity} — ${formatINR(it.line_total)}</div>`).join("")}
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid var(--border); padding-top:8px;">
+          <strong>Total: ${formatINR(o.total_amount)} (${o.payment_mode})</strong>
+          <a class="btn btn-outline btn-sm" href="/invoice/${o.order_code}" target="_blank">🧾 Print Invoice</a>
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    out.innerHTML = `<p style="color:var(--danger);">${err.message}</p>`;
+  }
+}
+
+async function openMyOrders() {
+  openModal("myOrdersModal");
+  const body = document.getElementById("myOrdersBody");
+  body.innerHTML = `<p style="color:var(--muted);">Loading your orders...</p>`;
+  try {
+    const res = await apiFetch("/api/orders/my");
+    if (!res.orders.length) {
+      body.innerHTML = `<p style="color:var(--muted);">You haven't placed any orders yet.</p>`;
+      return;
+    }
+    body.innerHTML = res.orders
+      .map(
+        (o) => `
+        <div style="border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${o.order_code}</strong>
+            <span class="pill pill-${o.order_status}">${o.order_status}</span>
+          </div>
+          <div style="font-size:0.84rem; color:var(--muted); margin:4px 0;">
+            ${o.created_at.replace("T", " ")} • ${o.payment_mode} • Total: <strong>${formatINR(o.total_amount)}</strong>
+          </div>
+          <div style="font-size:0.84rem; margin-bottom:8px;">
+            ${o.items.map((it) => `${it.title} (×${it.quantity})`).join(", ")}
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-outline btn-sm" onclick="closeModal('myOrdersModal'); document.getElementById('trackInput').value='${o.order_code}'; openTrackModal(); trackOrderById();">Track</button>
+            <a class="btn btn-outline btn-sm" href="/invoice/${o.order_code}" target="_blank">🧾 Invoice</a>
+          </div>
+        </div>
+      `
+      )
+      .join("");
+  } catch (err) {
+    body.innerHTML = `<p style="color:var(--danger);">${err.message}</p>`;
+  }
+}
+
+init();
