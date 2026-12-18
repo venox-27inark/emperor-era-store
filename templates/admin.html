@@ -87,10 +87,11 @@
 
       <!-- Products Tab -->
       <div id="tabProducts" style="display:none;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
           <h3>Products &amp; Stock Management</h3>
           <button class="btn btn-primary btn-sm" onclick="openProductFormModal()">+ Add New Product</button>
         </div>
+        <div id="adminProductCatPills" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;"></div>
         <div class="table-wrap">
           <table>
             <thead>
@@ -347,6 +348,6 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script src="/static/js/admin.js?v=20261218b"></script>
+  <script src="/static/js/admin.js?v=20261218c"></script>
 </body>
 </html>
