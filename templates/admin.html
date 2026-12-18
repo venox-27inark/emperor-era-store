@@ -272,7 +272,7 @@
       <div class="form-row">
         <div class="form-group">
           <label>Category *</label>
-          <select id="pfCategorySelect" class="form-control" onchange="toggleCustomCategory()">
+          <select id="pfCategorySelect" class="form-control" onchange="toggleCustomCategory(); updateSubcategoryOptions();">
             <option value="Men's Clothing">Men's Clothing</option>
             <option value="Women's Clothing">Women's Clothing</option>
             <option value="Accessories">Accessories</option>
@@ -283,9 +283,15 @@
           <input type="text" id="pfCategoryCustom" class="form-control" placeholder="Enter custom category" style="display:none; margin-top:6px;" />
         </div>
         <div class="form-group">
-          <label>Stock Quantity *</label>
-          <input type="number" id="pfStock" class="form-control" min="0" value="10" />
+          <label>Sub-Category (Optional)</label>
+          <select id="pfSubcategorySelect" class="form-control">
+            <option value="">-- None --</option>
+          </select>
         </div>
+      </div>
+      <div class="form-group">
+        <label>Stock Quantity *</label>
+        <input type="number" id="pfStock" class="form-control" min="0" value="10" />
       </div>
       <div class="form-row">
         <div class="form-group">
