@@ -490,25 +490,61 @@ function openProductFormModal(productId = null) {
   openModal("prodFormModal");
 }
 
-function readFileAsDataUrl(file) {
+function readFileAsCompressedDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = () => {
+      if (file.type === "image/svg+xml" || file.type === "image/gif") {
+        resolve({ dataUrl: reader.result, filename: file.name });
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 900;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve({ dataUrl: canvas.toDataURL("image/jpeg", 0.84), filename: "photo.jpg" });
+      };
+      img.onerror = () => resolve({ dataUrl: reader.result, filename: file.name });
+      img.src = reader.result;
+    };
     reader.onerror = () => reject(new Error("Failed to read file"));
     reader.readAsDataURL(file);
   });
 }
 
+let isUploadingImages = false;
+
 async function uploadProductImages() {
   const input = document.getElementById("pfImageFile");
   if (!input.files.length) return;
+  isUploadingImages = true;
+  const saveBtn = document.getElementById("saveProductBtn");
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "⏳ Uploading photo(s)...";
+  }
   let uploaded = 0;
   for (const file of Array.from(input.files)) {
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      const { dataUrl, filename } = await readFileAsCompressedDataUrl(file);
       const res = await adminFetch("/api/admin/upload-image", {
         method: "POST",
-        body: JSON.stringify({ filename: file.name, data_url: dataUrl }),
+        body: JSON.stringify({ filename, data_url: dataUrl }),
       });
       adminState.editingImages.push(res.image_url);
       uploaded++;
@@ -518,12 +554,21 @@ async function uploadProductImages() {
     }
   }
   input.value = "";
+  isUploadingImages = false;
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Save Product";
+  }
   if (uploaded > 0) {
     showToast(`${uploaded} photo(s) attached!`);
   }
 }
 
 async function saveProduct() {
+  if (isUploadingImages) {
+    showToast("Please wait, photo is still uploading...");
+    return;
+  }
   const id = document.getElementById("pfId").value;
   const extraUrl = document.getElementById("pfImageUrl").value.trim();
   const images = [...adminState.editingImages];
