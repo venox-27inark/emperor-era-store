@@ -1,6 +1,7 @@
 const adminState = {
   token: localStorage.getItem("admin_token") || "",
   products: [],
+  productCategoryFilter: "All",
   orders: [],
   orderSection: "All",
   editingImages: [],
@@ -285,8 +286,44 @@ async function updateOrderStatus(orderCode, newStatus) {
 async function loadAdminProducts() {
   const res = await adminFetch("/api/admin/products");
   adminState.products = res.products || [];
+  renderAdminProductCategoryPills();
+  renderAdminProductsTable();
+}
+
+function selectAdminProductCategory(cat) {
+  adminState.productCategoryFilter = cat;
+  renderAdminProductCategoryPills();
+  renderAdminProductsTable();
+}
+
+function renderAdminProductCategoryPills() {
+  const wrap = document.getElementById("adminProductCatPills");
+  if (!wrap) return;
+  const allProds = adminState.products || [];
+  const baseCats = ["All", "Men's Clothing", "Women's Clothing", "Accessories", "Electronics", "Home & Kitchen"];
+  const extraCats = Array.from(new Set(allProds.map((p) => p.category))).filter((c) => !baseCats.includes(c));
+  const cats = [...baseCats, ...extraCats];
+  wrap.innerHTML = cats
+    .map((c) => {
+      const cnt = c === "All" ? allProds.length : allProds.filter((p) => p.category === c).length;
+      return `<button class="cat-pill ${adminState.productCategoryFilter === c ? "active" : ""}" onclick="selectAdminProductCategory('${c.replace(/'/g, "\\'")}')">${c} (${cnt})</button>`;
+    })
+    .join("");
+}
+
+function renderAdminProductsTable() {
   const tbody = document.getElementById("productsTableBody");
-  tbody.innerHTML = adminState.products
+  const list =
+    adminState.productCategoryFilter === "All"
+      ? adminState.products
+      : (adminState.products || []).filter((p) => p.category === adminState.productCategoryFilter);
+
+  if (!list.length) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:var(--muted);">No products in "${adminState.productCategoryFilter}".</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list
     .map(
       (p) => `
       <tr>
@@ -296,7 +333,7 @@ async function loadAdminProducts() {
         </td>
         <td>
           <strong>${p.title}</strong><br/>
-          <span style="font-size:0.78rem; color:var(--muted);">${p.category}</span>
+          <span style="font-size:0.78rem; color:var(--muted);">${p.category}${p.subcategory ? ` • ${p.subcategory}` : ""}${p.combo_slot ? ` • Slot: ${p.combo_slot}` : ""}</span>
         </td>
         <td>
           <strong>${formatINR(p.final_price)}</strong><br/>
