@@ -186,3 +186,10 @@ class StoreSettingsUpdateRequest(BaseModel):
     whatsapp_number: str = Field(default="", max_length=15)
     cod_delivery_charge: float = Field(ge=0, le=500)
     new_admin_password: Optional[str] = Field(default="", max_length=60)
+
+
+class CoupleComboCreateRequest(BaseModel):
+    title: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=500)
+    discount_percent: float = Field(default=0, ge=0, le=80)
+    slots: dict[str, Optional[int]] = Field(default_factory=dict)

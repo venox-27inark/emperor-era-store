@@ -17,6 +17,7 @@ from models import (
     AdminLoginRequest,
     CartAddRequest,
     CartUpdateRequest,
+    CoupleComboCreateRequest,
     CouponApplyRequest,
     CouponApproveRequest,
     CouponCreateRequest,
@@ -310,6 +311,82 @@ def get_product(product_id: int):
         conn.close()
 
 
+# -------------------- Couple Combos --------------------
+
+COUPLE_COMBO_SLOTS = [
+    {"key": "women_dress", "label": "Women Dress", "group": "Women"},
+    {"key": "women_top", "label": "Women Top", "group": "Women"},
+    {"key": "women_bottom", "label": "Women Bottom", "group": "Women"},
+    {"key": "women_shoes", "label": "Women Shoes", "group": "Women"},
+    {"key": "women_bracelet", "label": "Women Bracelet", "group": "Women Accessories"},
+    {"key": "women_necklace", "label": "Women Necklace", "group": "Women Accessories"},
+    {"key": "women_earpin", "label": "Women Earpin", "group": "Women Accessories"},
+    {"key": "women_nosepin", "label": "Women Nose Pin", "group": "Women Accessories"},
+    {"key": "male_top", "label": "Male Top", "group": "Men"},
+    {"key": "male_bottom", "label": "Male Bottom", "group": "Men"},
+    {"key": "male_shoes", "label": "Male Shoes", "group": "Men"},
+    {"key": "male_bracelet", "label": "Male Bracelet", "group": "Men Accessories"},
+    {"key": "male_necklace", "label": "Male Necklace", "group": "Men Accessories"},
+]
+
+
+def serialize_couple_combo(conn, row) -> dict:
+    d = dict(row)
+    raw_slots = json.loads(d.get("slots_json") or "{}")
+    resolved_slots = []
+    raw_total = 0.0
+    all_in_stock = True
+    for slot_def in COUPLE_COMBO_SLOTS:
+        pid = raw_slots.get(slot_def["key"])
+        if not pid:
+            continue
+        prod = conn.execute(
+            "SELECT * FROM products WHERE id = ? AND is_active = 1", (pid,)
+        ).fetchone()
+        if not prod:
+            continue
+        sp = serialize_product(prod)
+        raw_total += sp["final_price"]
+        if sp["stock"] <= 0:
+            all_in_stock = False
+        resolved_slots.append(
+            {
+                "slot_key": slot_def["key"],
+                "slot_label": slot_def["label"],
+                "group": slot_def["group"],
+                "product": sp,
+            }
+        )
+    disc = float(d.get("discount_percent") or 0)
+    final_total = round(raw_total * (1.0 - disc / 100.0), 2)
+    return {
+        "id": d["id"],
+        "title": d["title"],
+        "description": d["description"],
+        "discount_percent": disc,
+        "items": resolved_slots,
+        "raw_total": round(raw_total, 2),
+        "final_total": final_total,
+        "all_in_stock": all_in_stock and len(resolved_slots) > 0,
+        "created_at": d["created_at"],
+    }
+
+
+@app.get("/api/couple-combos")
+def list_couple_combos():
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM couple_combos WHERE is_active = 1 ORDER BY id DESC"
+        ).fetchall()
+        return {
+            "slots_schema": COUPLE_COMBO_SLOTS,
+            "combos": [serialize_couple_combo(conn, r) for r in rows],
+        }
+    finally:
+        conn.close()
+
+
 # -------------------- Phone + OTP Auth --------------------
 
 @app.post("/api/auth/send-otp")
@@ -512,6 +589,51 @@ def add_to_cart(payload: CartAddRequest, user: dict = Depends(get_current_user))
         conn.close()
 
 
+@app.post("/api/cart/add-bulk")
+def add_bulk_to_cart(payload: dict, user: dict = Depends(get_current_user)):
+    items = payload.get("items") or []
+    if not items:
+        raise HTTPException(status_code=400, detail="Please select at least 1 item for your Couple Combo.")
+    conn = get_connection()
+    try:
+        now = datetime.now().isoformat(timespec="seconds")
+        for entry in items:
+            pid = int(entry.get("product_id"))
+            qty = max(1, int(entry.get("quantity", 1)))
+            size = str(entry.get("selected_size") or "").strip()
+            product = conn.execute(
+                "SELECT * FROM products WHERE id = ? AND is_active = 1", (pid,)
+            ).fetchone()
+            if not product:
+                raise HTTPException(status_code=404, detail="One of the selected products was not found.")
+            if product["stock"] <= 0:
+                raise HTTPException(status_code=400, detail=f"'{product['title']}' is Out of Stock.")
+            existing = conn.execute(
+                "SELECT quantity FROM cart_items WHERE user_id = ? AND product_id = ? AND selected_size = ?",
+                (user["id"], pid, size),
+            ).fetchone()
+            new_qty = (existing["quantity"] if existing else 0) + qty
+            if new_qty > product["stock"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Only {product['stock']} units available for '{product['title']}'.",
+                )
+            if existing:
+                conn.execute(
+                    "UPDATE cart_items SET quantity = ?, updated_at = ? WHERE user_id = ? AND product_id = ? AND selected_size = ?",
+                    (new_qty, now, user["id"], pid, size),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO cart_items (user_id, product_id, selected_size, quantity, updated_at) VALUES (?, ?, ?, ?, ?)",
+                    (user["id"], pid, size, new_qty, now),
+                )
+        conn.commit()
+        return build_cart_response(conn, user["id"])
+    finally:
+        conn.close()
+
+
 @app.post("/api/cart/update")
 def update_cart(payload: CartUpdateRequest, user: dict = Depends(get_current_user)):
     conn = get_connection()
@@ -544,11 +666,101 @@ def update_cart(payload: CartUpdateRequest, user: dict = Depends(get_current_use
         conn.close()
 
 
+@app.post("/api/cart/add-bulk")
+def add_bulk_to_cart(payload: dict, user: dict = Depends(get_current_user)):
+    items = payload.get("items") or []
+    if not items:
+        raise HTTPException(status_code=400, detail="Please select at least 1 item for your Couple Combo.")
+    conn = get_connection()
+    try:
+        now = datetime.now().isoformat(timespec="seconds")
+        for entry in items:
+            pid = int(entry.get("product_id"))
+            qty = max(1, int(entry.get("quantity", 1)))
+            size = str(entry.get("selected_size") or "").strip()
+            product = conn.execute(
+                "SELECT * FROM products WHERE id = ? AND is_active = 1", (pid,)
+            ).fetchone()
+            if not product:
+                raise HTTPException(status_code=404, detail="One of the selected products was not found.")
+            if product["stock"] <= 0:
+                raise HTTPException(status_code=400, detail=f"'{product['title']}' is Out of Stock.")
+            existing = conn.execute(
+                "SELECT quantity FROM cart_items WHERE user_id = ? AND product_id = ? AND selected_size = ?",
+                (user["id"], pid, size),
+            ).fetchone()
+            new_qty = (existing["quantity"] if existing else 0) + qty
+            if new_qty > product["stock"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Only {product['stock']} units available for '{product['title']}'.",
+                )
+            if existing:
+                conn.execute(
+                    "UPDATE cart_items SET quantity = ?, updated_at = ? WHERE user_id = ? AND product_id = ? AND selected_size = ?",
+                    (new_qty, now, user["id"], pid, size),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO cart_items (user_id, product_id, selected_size, quantity, updated_at) VALUES (?, ?, ?, ?, ?)",
+                    (user["id"], pid, size, new_qty, now),
+                )
+        conn.commit()
+        return build_cart_response(conn, user["id"])
+    finally:
+        conn.close()
+
+
 @app.delete("/api/cart/clear")
 def clear_cart(user: dict = Depends(get_current_user)):
     conn = get_connection()
     try:
         conn.execute("DELETE FROM cart_items WHERE user_id = ?", (user["id"],))
+        conn.commit()
+        return build_cart_response(conn, user["id"])
+    finally:
+        conn.close()
+
+
+@app.post("/api/cart/add-bulk")
+def add_bulk_to_cart(payload: dict, user: dict = Depends(get_current_user)):
+    items = payload.get("items") or []
+    if not items:
+        raise HTTPException(status_code=400, detail="Please select at least 1 item for your Couple Combo.")
+    conn = get_connection()
+    try:
+        now = datetime.now().isoformat(timespec="seconds")
+        for entry in items:
+            pid = int(entry.get("product_id"))
+            qty = max(1, int(entry.get("quantity", 1)))
+            size = str(entry.get("selected_size") or "").strip()
+            product = conn.execute(
+                "SELECT * FROM products WHERE id = ? AND is_active = 1", (pid,)
+            ).fetchone()
+            if not product:
+                raise HTTPException(status_code=404, detail="One of the selected products was not found.")
+            if product["stock"] <= 0:
+                raise HTTPException(status_code=400, detail=f"'{product['title']}' is Out of Stock.")
+            existing = conn.execute(
+                "SELECT quantity FROM cart_items WHERE user_id = ? AND product_id = ? AND selected_size = ?",
+                (user["id"], pid, size),
+            ).fetchone()
+            new_qty = (existing["quantity"] if existing else 0) + qty
+            if new_qty > product["stock"]:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Only {product['stock']} units available for '{product['title']}'.",
+                )
+            if existing:
+                conn.execute(
+                    "UPDATE cart_items SET quantity = ?, updated_at = ? WHERE user_id = ? AND product_id = ? AND selected_size = ?",
+                    (new_qty, now, user["id"], pid, size),
+                )
+            else:
+                conn.execute(
+                    "INSERT INTO cart_items (user_id, product_id, selected_size, quantity, updated_at) VALUES (?, ?, ?, ?, ?)",
+                    (user["id"], pid, size, new_qty, now),
+                )
         conn.commit()
         return build_cart_response(conn, user["id"])
     finally:
@@ -1235,6 +1447,69 @@ def admin_export_orders_csv(admin: dict = Depends(get_current_admin)):
             media_type="text/csv",
             headers={"Content-Disposition": "attachment; filename=emperor_era_orders.csv"},
         )
+    finally:
+        conn.close()
+
+
+# -------------------- Admin Couple Combos --------------------
+
+@app.get("/api/admin/couple-combos")
+def admin_list_couple_combos(admin: dict = Depends(get_current_admin)):
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT * FROM couple_combos WHERE is_active = 1 ORDER BY id DESC"
+        ).fetchall()
+        return {
+            "slots_schema": COUPLE_COMBO_SLOTS,
+            "combos": [serialize_couple_combo(conn, r) for r in rows],
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/admin/couple-combos")
+def admin_create_couple_combo(
+    payload: CoupleComboCreateRequest, admin: dict = Depends(get_current_admin)
+):
+    valid_keys = {s["key"] for s in COUPLE_COMBO_SLOTS}
+    cleaned_slots = {
+        k: int(v) for k, v in payload.slots.items() if k in valid_keys and v is not None
+    }
+    if not cleaned_slots:
+        raise HTTPException(
+            status_code=400, detail="Please select at least 1 product slot (do not skip all slots)."
+        )
+    conn = get_connection()
+    try:
+        now = datetime.now().isoformat(timespec="seconds")
+        cur = conn.execute(
+            """
+            INSERT INTO couple_combos (title, description, discount_percent, slots_json, is_active, created_at)
+            VALUES (?, ?, ?, ?, 1, ?)
+            """,
+            (
+                payload.title.strip(),
+                payload.description.strip(),
+                payload.discount_percent,
+                json.dumps(cleaned_slots),
+                now,
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM couple_combos WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return {"combo": serialize_couple_combo(conn, row)}
+    finally:
+        conn.close()
+
+
+@app.delete("/api/admin/couple-combos/{combo_id}")
+def admin_delete_couple_combo(combo_id: int, admin: dict = Depends(get_current_admin)):
+    conn = get_connection()
+    try:
+        conn.execute("UPDATE couple_combos SET is_active = 0 WHERE id = ?", (combo_id,))
+        conn.commit()
+        return {"message": "Couple combo deleted."}
     finally:
         conn.close()
 
