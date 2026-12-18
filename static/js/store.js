@@ -352,6 +352,29 @@ function renderCoupleDummyStage() {
   `;
 }
 
+const SLOT_FALLBACK_CATEGORIES = {
+  women_dress: "Women's Clothing",
+  women_top: "Women's Clothing",
+  women_bottom: "Women's Clothing",
+  women_shoes: "Women's Clothing",
+  women_bracelet: "Accessories",
+  women_necklace: "Accessories",
+  women_earpin: "Accessories",
+  women_nosepin: "Accessories",
+  male_top: "Men's Clothing",
+  male_bottom: "Men's Clothing",
+  male_shoes: "Men's Clothing",
+  male_bracelet: "Accessories",
+  male_necklace: "Accessories",
+};
+
+function getProductsForSlot(inStockProducts, slot) {
+  const exact = inStockProducts.filter((p) => p.combo_slot === slot.key || p.category === slot.label);
+  if (exact.length > 0) return exact;
+  const fallbackCat = SLOT_FALLBACK_CATEGORIES[slot.key];
+  return inStockProducts.filter((p) => p.category === fallbackCat);
+}
+
 function renderCustComboBuilder() {
   renderCoupleDummyStage();
   const wrap = document.getElementById("custComboSlots");
@@ -372,8 +395,9 @@ function renderCustComboBuilder() {
         <div class="combo-slots-grid">
           ${slots
             .map((slot) => {
+              const slotProducts = getProductsForSlot(inStockProducts, slot);
               const selId = state.custComboSelection[slot.key] || "";
-              const selProd = inStockProducts.find((p) => String(p.id) === String(selId));
+              const selProd = slotProducts.find((p) => String(p.id) === String(selId));
               return `
                 <div id="slotCard-${slot.key}" class="combo-slot-card ${!selProd ? "skipped" : ""}">
                   <div class="combo-slot-header">
@@ -383,8 +407,8 @@ function renderCustComboBuilder() {
                     </button>
                   </div>
                   <select class="form-control" style="padding:7px; font-size:0.84rem;" onchange="selectCustSlot('${slot.key}', this.value)">
-                    <option value="">-- Skip / Select Product --</option>
-                    ${inStockProducts
+                    <option value="">-- Skip / Select ${slot.label} --</option>
+                    ${slotProducts
                       .map(
                         (p) =>
                           `<option value="${p.id}" ${String(p.id) === String(selId) ? "selected" : ""}>${p.title} (${formatINR(p.final_price)})</option>`
@@ -392,12 +416,16 @@ function renderCustComboBuilder() {
                       .join("")}
                   </select>
                   <div class="combo-photo-picker" title="Tap a photo to select">
-                    ${inStockProducts
-                      .map(
-                        (p) =>
-                          `<img src="${p.image_url}" class="combo-pick-thumb ${String(p.id) === String(selId) ? "active" : ""}" onclick="selectCustSlot('${slot.key}', '${p.id}')" alt="${p.title}" title="${p.title} — ${formatINR(p.final_price)}" />`
-                      )
-                      .join("")}
+                    ${
+                      slotProducts.length
+                        ? slotProducts
+                            .map(
+                              (p) =>
+                                `<img src="${p.image_url}" class="combo-pick-thumb ${String(p.id) === String(selId) ? "active" : ""}" onclick="selectCustSlot('${slot.key}', '${p.id}')" alt="${p.title}" title="${p.title} — ${formatINR(p.final_price)}" />`
+                            )
+                            .join("")
+                        : `<span style="font-size:0.78rem; color:var(--muted);">No items in ${slot.label} yet.</span>`
+                    }
                   </div>
                   ${
                     selProd

@@ -400,6 +400,7 @@ function openProductFormModal(productId = null) {
     document.getElementById("pfPrice").value = p.price;
     document.getElementById("pfDiscount").value = p.discount_percent;
     document.getElementById("pfSizes").value = (p.sizes || []).join(", ");
+    document.getElementById("pfComboSlot").value = p.combo_slot || "";
     document.getElementById("pfDesc").value = p.description;
     adminState.editingImages = [...(p.images && p.images.length ? p.images : p.image_url ? [p.image_url] : [])];
   } else {
@@ -411,6 +412,7 @@ function openProductFormModal(productId = null) {
     document.getElementById("pfPrice").value = "";
     document.getElementById("pfDiscount").value = 0;
     document.getElementById("pfSizes").value = "";
+    document.getElementById("pfComboSlot").value = "";
     document.getElementById("pfDesc").value = "";
     adminState.editingImages = [];
   }
@@ -469,6 +471,7 @@ async function saveProduct() {
       .value.split(",")
       .map((s) => s.trim())
       .filter(Boolean),
+    combo_slot: document.getElementById("pfComboSlot").value,
     description: document.getElementById("pfDesc").value.trim(),
     image_url: images[0] || "",
     images,
@@ -668,6 +671,29 @@ async function loadAdminCoupleCombos() {
     .join("");
 }
 
+const SLOT_FALLBACK_CATEGORIES = {
+  women_dress: "Women's Clothing",
+  women_top: "Women's Clothing",
+  women_bottom: "Women's Clothing",
+  women_shoes: "Women's Clothing",
+  women_bracelet: "Accessories",
+  women_necklace: "Accessories",
+  women_earpin: "Accessories",
+  women_nosepin: "Accessories",
+  male_top: "Men's Clothing",
+  male_bottom: "Men's Clothing",
+  male_shoes: "Men's Clothing",
+  male_bracelet: "Accessories",
+  male_necklace: "Accessories",
+};
+
+function getAdminProductsForSlot(products, slot) {
+  const exact = products.filter((p) => p.combo_slot === slot.key || p.category === slot.label);
+  if (exact.length > 0) return exact;
+  const fallbackCat = SLOT_FALLBACK_CATEGORIES[slot.key];
+  return products.filter((p) => p.category === fallbackCat);
+}
+
 function renderAdminComboBuilder() {
   const wrap = document.getElementById("adminComboSlots");
   const groups = ["Women", "Women Accessories", "Men", "Men Accessories"];
@@ -687,8 +713,9 @@ function renderAdminComboBuilder() {
         <div class="combo-slots-grid">
           ${slots
             .map((slot) => {
+              const slotProducts = getAdminProductsForSlot(products, slot);
               const selId = adminState.adminComboSelection[slot.key] || "";
-              const selProd = products.find((p) => String(p.id) === String(selId));
+              const selProd = slotProducts.find((p) => String(p.id) === String(selId));
               return `
                 <div class="combo-slot-card ${!selProd ? "skipped" : ""}">
                   <div class="combo-slot-header">
@@ -698,8 +725,8 @@ function renderAdminComboBuilder() {
                     </button>
                   </div>
                   <select class="form-control" style="padding:7px; font-size:0.82rem;" onchange="selectAdminComboSlot('${slot.key}', this.value)">
-                    <option value="">-- Skip / Select Product --</option>
-                    ${products
+                    <option value="">-- Skip / Select ${slot.label} --</option>
+                    ${slotProducts
                       .map(
                         (p) =>
                           `<option value="${p.id}" ${String(p.id) === String(selId) ? "selected" : ""}>${p.title} (${formatINR(p.final_price)})</option>`
