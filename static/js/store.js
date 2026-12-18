@@ -157,6 +157,7 @@ async function loadProducts() {
   }
   state.categories = data.categories || [];
   renderCategoryPills();
+  renderActiveFilterBar();
   renderProducts();
 }
 
@@ -360,10 +361,34 @@ function renderSubcategoryPanel() {
   `;
 }
 
-function selectSubcategory(sub) {
+function renderActiveFilterBar() {
+  const bar = document.getElementById("activeFilterBar");
+  const txt = document.getElementById("activeFilterText");
+  if (!bar || !txt) return;
+  if (state.selectedCategory === "Couple Combo" || (state.selectedCategory === "All" && !state.selectedSubcategory)) {
+    bar.style.display = "none";
+    return;
+  }
+  bar.style.display = "flex";
+  const subPart = state.selectedSubcategory ? ` → ${state.selectedSubcategory}` : "";
+  txt.textContent = `Showing: ${state.selectedCategory}${subPart} (${state.products.length} items)`;
+}
+
+function clearFilters() {
+  state.selectedCategory = "All";
+  state.selectedSubcategory = "";
+  renderSubcategoryPanel();
+  document.getElementById("coupleComboSection").style.display = "none";
+  document.getElementById("productGrid").style.display = "grid";
+  loadProducts();
+}
+
+async function selectSubcategory(sub) {
   state.selectedSubcategory = state.selectedSubcategory === sub ? "" : sub;
   renderSubcategoryPanel();
-  loadProducts();
+  await loadProducts();
+  const bar = document.getElementById("activeFilterBar") || document.getElementById("productGrid");
+  if (bar) bar.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function selectCategory(cat) {
@@ -709,7 +734,13 @@ function buyCuratedCombo(comboId, goToCheckout) {
 function renderProducts() {
   const grid = document.getElementById("productGrid");
   if (!state.products.length) {
-    grid.innerHTML = `<p style="color:var(--muted);">No products found.</p>`;
+    const label = state.selectedSubcategory || state.selectedCategory;
+    grid.innerHTML = `
+      <div style="grid-column:1/-1; background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:24px; text-align:center;">
+        <p style="color:var(--muted); margin-bottom:10px;">Abhi <strong>${label}</strong> mein koi product add nahi hai.</p>
+        <button class="btn btn-outline btn-sm" onclick="clearFilters()">Show All Products</button>
+      </div>
+    `;
     return;
   }
 
