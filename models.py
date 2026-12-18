@@ -112,6 +112,7 @@ class ProductUpsertRequest(BaseModel):
     image_url: str = Field(default="")
     images: list[str] = Field(default_factory=list)
     sizes: list[str] = Field(default_factory=list)
+    combo_slot: str = Field(default="", max_length=40)
 
 
 class OrderStatusUpdateRequest(BaseModel):

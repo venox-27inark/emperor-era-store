@@ -1122,8 +1122,8 @@ def admin_create_product(payload: ProductUpsertRequest, admin: dict = Depends(ge
         cur = conn.execute(
             """
             INSERT INTO products (
-                title, category, description, price, discount_percent, stock, image_url, images_json, sizes_json, is_active, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                title, category, description, price, discount_percent, stock, image_url, images_json, sizes_json, combo_slot, is_active, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
             """,
             (
                 payload.title.strip(),
@@ -1135,6 +1135,7 @@ def admin_create_product(payload: ProductUpsertRequest, admin: dict = Depends(ge
                 primary_img,
                 json.dumps(imgs),
                 json.dumps(sizes),
+                payload.combo_slot.strip(),
                 now,
             ),
         )
@@ -1163,7 +1164,7 @@ def admin_update_product(
         conn.execute(
             """
             UPDATE products
-            SET title = ?, category = ?, description = ?, price = ?, discount_percent = ?, stock = ?, image_url = ?, images_json = ?, sizes_json = ?
+            SET title = ?, category = ?, description = ?, price = ?, discount_percent = ?, stock = ?, image_url = ?, images_json = ?, sizes_json = ?, combo_slot = ?
             WHERE id = ?
             """,
             (
@@ -1176,6 +1177,7 @@ def admin_update_product(
                 primary_img,
                 json.dumps(imgs),
                 json.dumps(sizes),
+                payload.combo_slot.strip(),
                 product_id,
             ),
         )

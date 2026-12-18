@@ -60,6 +60,7 @@ def init_db() -> None:
             image_url TEXT NOT NULL DEFAULT '',
             images_json TEXT NOT NULL DEFAULT '[]',
             sizes_json TEXT NOT NULL DEFAULT '[]',
+            combo_slot TEXT NOT NULL DEFAULT '',
             is_active INTEGER NOT NULL DEFAULT 1,
             created_at TEXT NOT NULL
         );
@@ -157,6 +158,8 @@ def init_db() -> None:
         cur.execute("ALTER TABLE products ADD COLUMN images_json TEXT NOT NULL DEFAULT '[]'")
     if "sizes_json" not in cols:
         cur.execute("ALTER TABLE products ADD COLUMN sizes_json TEXT NOT NULL DEFAULT '[]'")
+    if "combo_slot" not in cols:
+        cur.execute("ALTER TABLE products ADD COLUMN combo_slot TEXT NOT NULL DEFAULT ''")
     cart_cols = {r[1] for r in cur.execute("PRAGMA table_info(cart_items)").fetchall()}
     if "selected_size" not in cart_cols:
         cur.execute("ALTER TABLE cart_items ADD COLUMN selected_size TEXT NOT NULL DEFAULT ''")
