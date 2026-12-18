@@ -195,7 +195,8 @@ function renderOrdersTable() {
   const tbody = document.getElementById("ordersTableBody");
 
   if (!filtered.length) {
-    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted);">No orders in "${adminState.orderSection}" section.</td></tr>`;
+    const secName = adminState.orderSection === "All" ? "New Orders" : adminState.orderSection;
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted);">No orders in "${secName}" section.</td></tr>`;
     return;
   }
 
@@ -812,15 +813,16 @@ const ADMIN_SLOT_SUBCAT_MAP = {
 };
 
 function getAdminProductsForSlot(products, slot) {
-  const exact = products.filter((p) => p.combo_slot === slot.key || p.category === slot.label);
+  const inStock = products.filter((p) => p.stock > 0);
+  const exact = inStock.filter((p) => p.combo_slot === slot.key || p.category === slot.label);
   if (exact.length > 0) return exact;
   const subcats = ADMIN_SLOT_SUBCAT_MAP[slot.key];
   const fallbackCat = SLOT_FALLBACK_CATEGORIES[slot.key];
   if (subcats) {
-    const bySub = products.filter((p) => p.category === fallbackCat && subcats.includes(p.subcategory));
+    const bySub = inStock.filter((p) => p.category === fallbackCat && subcats.includes(p.subcategory));
     if (bySub.length > 0) return bySub;
   }
-  return products.filter((p) => p.category === fallbackCat);
+  return inStock.filter((p) => p.category === fallbackCat);
 }
 
 function renderAdminComboBuilder() {

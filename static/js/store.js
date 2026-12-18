@@ -371,7 +371,8 @@ function renderActiveFilterBar() {
   }
   bar.style.display = "flex";
   const subPart = state.selectedSubcategory ? ` → ${state.selectedSubcategory}` : "";
-  txt.textContent = `Showing: ${state.selectedCategory}${subPart} (${state.products.length} items)`;
+  const cnt = state.products.length;
+  txt.textContent = `Showing: ${state.selectedCategory}${subPart} (${cnt} ${cnt === 1 ? "item" : "items"})`;
 }
 
 function clearFilters() {
@@ -395,6 +396,7 @@ function selectCategory(cat) {
   state.selectedCategory = cat;
   state.selectedSubcategory = "";
   renderSubcategoryPanel();
+  renderActiveFilterBar();
   const comboSec = document.getElementById("coupleComboSection");
   const prodGrid = document.getElementById("productGrid");
   if (cat === "Couple Combo") {
