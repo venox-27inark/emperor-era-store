@@ -47,6 +47,7 @@
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
         <button class="btn btn-primary btn-sm" id="tabOrdersBtn" onclick="switchTab('orders')">📦 Orders &amp; Addresses</button>
         <button class="btn btn-outline btn-sm" id="tabProductsBtn" onclick="switchTab('products')">🏷️ Products &amp; Stock</button>
+        <button class="btn btn-outline btn-sm" id="tabCombosBtn" onclick="switchTab('combos')">💑 Couple Combos</button>
         <button class="btn btn-outline btn-sm" id="tabCouponsBtn" onclick="switchTab('coupons')">🎟️ Discount Coupons</button>
         <button class="btn btn-outline btn-sm" id="tabAlertsBtn" onclick="switchTab('alerts')">📲 WhatsApp / SMS Alerts</button>
         <button class="btn btn-outline btn-sm" id="tabSettingsBtn" onclick="switchTab('settings')">⚙️ Store Settings</button>
@@ -102,6 +103,53 @@
               </tr>
             </thead>
             <tbody id="productsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Couple Combos Tab -->
+      <div id="tabCombos" style="display:none;">
+        <div class="combo-builder">
+          <h3 style="margin-bottom:4px;">💑 Create Couple Combo</h3>
+          <p style="font-size:0.86rem; color:var(--muted); margin-bottom:12px;">
+            Pick existing products for each slot or click <strong>Skip</strong> if not needed — no extra photo upload required!
+          </p>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Combo Title *</label>
+              <input type="text" id="ccTitle" class="form-control" placeholder="e.g. Royal Festive Couple Combo" />
+            </div>
+            <div class="form-group">
+              <label>Combo Discount (%)</label>
+              <input type="number" id="ccDiscount" class="form-control" min="0" max="80" value="0" oninput="updateAdminComboTotal()" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Description (Optional)</label>
+            <input type="text" id="ccDesc" class="form-control" placeholder="Matching couple outfit + accessories set" />
+          </div>
+          <div id="adminComboSlots"></div>
+          <div class="combo-summary-bar">
+            <div>
+              <div style="font-size:0.84rem; color:var(--muted);">Included Slots: <strong id="adminComboCount">0</strong></div>
+              <div style="font-size:1.15rem; font-weight:800; color:var(--primary);">Combined Total: <span id="adminComboTotal">₹0.00</span></div>
+            </div>
+            <button class="btn btn-primary" onclick="saveAdminCoupleCombo()">💾 Save Couple Combo</button>
+          </div>
+        </div>
+
+        <h3 style="margin-bottom:10px;">Saved Couple Combos</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Combo Title</th>
+                <th>Included Items</th>
+                <th>Total Price</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="adminCombosTableBody"></tbody>
           </table>
         </div>
       </div>

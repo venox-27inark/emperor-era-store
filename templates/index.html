@@ -57,6 +57,26 @@
       </div>
     </section>
 
+    <!-- Couple Combo Section (shown when Couple Combo category is active) -->
+    <section id="coupleComboSection" style="display:none; margin-bottom:22px;">
+      <div id="curatedCombosWrap" style="margin-bottom:18px;"></div>
+      <div class="combo-builder">
+        <h2 style="margin-bottom:4px;">💑 Build Your Custom Couple Combo</h2>
+        <p style="font-size:0.88rem; color:var(--muted);">Select products for each slot or click <strong>Skip</strong> for items you don't need. All selected items are added together!</p>
+        <div id="custComboSlots"></div>
+        <div class="combo-summary-bar">
+          <div>
+            <div style="font-size:0.85rem; color:var(--muted);">Selected Items: <strong id="custComboCount">0</strong></div>
+            <div style="font-size:1.25rem; font-weight:800; color:var(--primary);">Combo Total: <span id="custComboTotal">₹0.00</span></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline" onclick="addCustomComboToCart(false)">🛒 Add Combo to Cart</button>
+            <button class="btn btn-primary" onclick="addCustomComboToCart(true)">⚡ Buy Combo Now</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Product Grid -->
     <section class="product-grid" id="productGrid">
       <p style="color:var(--muted);">Loading products...</p>
