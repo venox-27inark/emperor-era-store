@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — Emperor Era</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>🔐 Emperor Era Admin</span>
+      </div>
+      <div class="nav-actions">
+        <a href="/" class="btn btn-outline btn-sm" target="_blank">🛍️ View Storefront</a>
+        <button class="btn btn-outline btn-sm" id="adminLogoutBtn" style="display:none;" onclick="adminLogout()">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Admin Login -->
+    <section id="adminLoginSection" style="max-width:420px; margin:48px auto; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; box-shadow:var(--shadow);">
+      <h2 style="margin-bottom:6px;">Admin Login</h2>
+      <p style="font-size:0.88rem; color:var(--muted); margin-bottom:14px;">
+        Sign in to manage products, stock, orders, and invoices.
+      </p>
+      <div class="info-box">
+        <strong>Demo Credentials:</strong> ID: <code>admin</code> • Password: <code>admin123</code>
+      </div>
+      <div class="form-group">
+        <label>Admin ID</label>
+        <input type="text" id="adminUser" class="form-control" value="admin" />
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="adminPass" class="form-control" value="admin123" />
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="adminLogin()">Login to Dashboard</button>
+    </section>
+
+    <!-- Admin Dashboard -->
+    <section id="adminDashboard" style="display:none;">
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+        <button class="btn btn-primary btn-sm" id="tabOrdersBtn" onclick="switchTab('orders')">📦 Orders &amp; Addresses</button>
+        <button class="btn btn-outline btn-sm" id="tabProductsBtn" onclick="switchTab('products')">🏷️ Products &amp; Stock</button>
+        <button class="btn btn-outline btn-sm" id="tabCouponsBtn" onclick="switchTab('coupons')">🎟️ Discount Coupons</button>
+        <button class="btn btn-outline btn-sm" id="tabAlertsBtn" onclick="switchTab('alerts')">📲 WhatsApp / SMS Alerts</button>
+        <button class="btn btn-outline btn-sm" id="tabSettingsBtn" onclick="switchTab('settings')">⚙️ Store Settings</button>
+      </div>
+
+      <!-- Orders Tab -->
+      <div id="tabOrders">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <h3>Orders &amp; Customer Addresses</h3>
+          <button class="btn btn-outline btn-sm" onclick="exportOrdersCsv()">📥 Export Orders (CSV)</button>
+        </div>
+        <div id="orderSectionPills" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+          <button class="cat-pill active" onclick="selectOrderSection('All')">📋 New Orders</button>
+          <button class="cat-pill" onclick="selectOrderSection('Pending')">⏳ Pending</button>
+          <button class="cat-pill" onclick="selectOrderSection('Approved')">✅ Approved</button>
+          <button class="cat-pill" onclick="selectOrderSection('Delivered')">🚚 Delivered</button>
+          <button class="cat-pill" onclick="selectOrderSection('Cancelled')">❌ Cancelled</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order ID &amp; Date</th>
+                <th>Customer &amp; Phone</th>
+                <th>Delivery Address</th>
+                <th>Items</th>
+                <th>Bill &amp; Payment</th>
+                <th>Current Status</th>
+                <th>Move to Section (Select &amp; Next)</th>
+                <th>Invoice</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Products Tab -->
+      <div id="tabProducts" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h3>Products &amp; Stock Management</h3>
+          <button class="btn btn-primary btn-sm" onclick="openProductFormModal()">+ Add New Product</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>Title &amp; Category</th>
+                <th>Price &amp; Discount</th>
+                <th>Stock</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="productsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Coupons Tab -->
+      <div id="tabCoupons" style="display:none;">
+        <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:16px;">
+          <h3 style="margin-bottom:10px;">Create New Discount Coupon</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Coupon Code *</label>
+              <input type="text" id="cpCode" class="form-control" placeholder="e.g. SAVE20" style="text-transform:uppercase;" />
+            </div>
+            <div class="form-group">
+              <label>Discount Type *</label>
+              <select id="cpType" class="form-control">
+                <option value="PERCENT">Percentage (% Off)</option>
+                <option value="FLAT">Flat Amount (₹ Off)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Discount Value (% or ₹) *</label>
+              <input type="number" id="cpValue" class="form-control" min="1" step="0.01" placeholder="10" />
+            </div>
+            <div class="form-group">
+              <label>Minimum Order Amount (₹)</label>
+              <input type="number" id="cpMinOrder" class="form-control" min="0" value="0" />
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.9rem; font-weight:600;">
+              <input type="checkbox" id="cpApproved" checked /> Approve immediately (Active for customers)
+            </label>
+            <button class="btn btn-primary btn-sm" onclick="createCoupon()">+ Create Coupon</button>
+          </div>
+        </div>
+
+        <h3 style="margin-bottom:10px;">All Coupons (Approve / Manage)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Discount</th>
+                <th>Min Order</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="couponsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Alerts Tab -->
+      <div id="tabAlerts" style="display:none;">
+        <h3 style="margin-bottom:12px;">Recent WhatsApp / SMS Order Alerts</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Order ID</th>
+                <th>Recipient</th>
+                <th>Channel</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Settings Tab -->
+      <div id="tabSettings" style="display:none;">
+        <div style="max-width:560px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:20px;">
+          <h3 style="margin-bottom:12px;">Store Settings</h3>
+          <div class="form-group">
+            <label>Shop Name *</label>
+            <input type="text" id="setShopName" class="form-control" />
+          </div>
+          <div class="form-group">
+            <label>UPI ID (for Online Payments) *</label>
+            <input type="text" id="setUpiId" class="form-control" />
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>WhatsApp Support Number</label>
+              <input type="tel" id="setWhatsapp" class="form-control" placeholder="10-digit mobile" />
+            </div>
+            <div class="form-group">
+              <label>COD Delivery Charge (₹)</label>
+              <input type="number" id="setCodCharge" class="form-control" min="0" step="1" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Change Admin Password (Leave blank to keep current)</label>
+            <input type="password" id="setNewPass" class="form-control" placeholder="Enter new password" />
+          </div>
+          <button class="btn btn-primary" onclick="saveStoreSettings()">💾 Save Settings</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Product Add/Edit Modal -->
+  <div class="backdrop" id="prodFormModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="prodFormTitle">Add Product</h3>
+        <button class="close-btn" onclick="closeModal('prodFormModal')">×</button>
+      </div>
+      <input type="hidden" id="pfId" />
+      <div class="form-group">
+        <label>Product Title *</label>
+        <input type="text" id="pfTitle" class="form-control" placeholder="e.g. Wireless Earbuds" />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Category *</label>
+          <select id="pfCategorySelect" class="form-control" onchange="toggleCustomCategory()">
+            <option value="Men's Clothing">Men's Clothing</option>
+            <option value="Women's Clothing">Women's Clothing</option>
+            <option value="Accessories">Accessories</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Home & Kitchen">Home &amp; Kitchen</option>
+            <option value="__custom__">+ Other (Custom)</option>
+          </select>
+          <input type="text" id="pfCategoryCustom" class="form-control" placeholder="Enter custom category" style="display:none; margin-top:6px;" />
+        </div>
+        <div class="form-group">
+          <label>Stock Quantity *</label>
+          <input type="number" id="pfStock" class="form-control" min="0" value="10" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>MRP Price (₹) *</label>
+          <input type="number" id="pfPrice" class="form-control" min="1" step="0.01" placeholder="999" />
+        </div>
+        <div class="form-group">
+          <label>Discount (%)</label>
+          <input type="number" id="pfDiscount" class="form-control" min="0" max="95" value="0" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Available Sizes (Optional, comma separated e.g. S, M, L, XL)</label>
+        <input type="text" id="pfSizes" class="form-control" placeholder="S, M, L, XL (leave blank if no size)" />
+      </div>
+      <div class="form-group">
+        <label>Product Description</label>
+        <textarea id="pfDesc" class="form-control" rows="3" placeholder="Short details about the product..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Attach Multiple Photos (Select 1 or more)</label>
+        <input type="file" id="pfImageFile" accept="image/*" multiple class="form-control" onchange="uploadProductImages()" />
+      </div>
+      <div class="form-group">
+        <label>Or Add Photo URL</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="pfImageUrl" class="form-control" placeholder="/static/images/default.svg" />
+          <button type="button" class="btn btn-outline btn-sm" onclick="addPhotoUrl()">+ Add</button>
+        </div>
+      </div>
+      <div id="pfPhotoGallery" class="gallery-thumbs" style="margin-bottom:14px;"></div>
+      <button class="btn btn-primary" style="width:100%;" onclick="saveProduct()">Save Product</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>

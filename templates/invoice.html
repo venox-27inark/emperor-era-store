@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Invoice {{ORDER_CODE}} — {{SHOP_NAME}}</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; padding: 24px; }
+    .invoice-box { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #e2e8f0; padding-bottom: 16px; margin-bottom: 20px; }
+    .shop-name { font-size: 1.5rem; font-weight: 800; color: #4f46e5; }
+    .meta { text-align: right; font-size: 0.9rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; font-size: 0.9rem; }
+    .box { background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.92rem; }
+    th, td { padding: 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    th { background: #f1f5f9; }
+    .totals { max-width: 300px; margin-left: auto; font-size: 0.95rem; }
+    .totals-row { display: flex; justify-content: space-between; padding: 6px 0; }
+    .totals-final { font-size: 1.15rem; font-weight: 800; border-top: 2px solid #0f172a; margin-top: 6px; padding-top: 8px; }
+    .actions { text-align: center; margin-top: 20px; }
+    .print-btn { background: #4f46e5; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.95rem; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .invoice-box { border: none; }
+      .actions { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="invoice-box">
+    <div class="header">
+      <div>
+        <div class="shop-name">{{SHOP_NAME}}</div>
+        <div style="font-size:0.85rem; color:#64748b;">Tax / Retail Parcel Invoice</div>
+      </div>
+      <div class="meta">
+        <div><strong>Order ID:</strong> {{ORDER_CODE}}</div>
+        <div><strong>Date:</strong> {{ORDER_DATE}}</div>
+        <div><strong>Status:</strong> {{ORDER_STATUS}}</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="box">
+        <strong>Billed &amp; Shipped To:</strong><br/>
+        {{CUSTOMER_NAME}}<br/>
+        Phone: +91-{{CUSTOMER_PHONE}}<br/>
+        {{SHIPPING_ADDRESS}}
+      </div>
+      <div class="box">
+        <strong>Payment Details:</strong><br/>
+        Mode: {{PAYMENT_MODE}}<br/>
+        Payment Status: {{PAYMENT_STATUS}}<br/>
+        Delivery Pincode: {{PINCODE}}
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Item Description</th>
+          <th style="text-align:center;">Qty</th>
+          <th style="text-align:right;">Unit Price</th>
+          <th style="text-align:right;">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {{ITEM_ROWS}}
+      </tbody>
+    </table>
+
+    <div class="totals">
+      <div class="totals-row"><span>Items Subtotal</span><span>{{SUBTOTAL}}</span></div>
+      {{DISCOUNT_ROW}}
+      <div class="totals-row"><span>Delivery Charge</span><span>{{DELIVERY_CHARGE}}</span></div>
+      <div class="totals-row totals-final"><span>Grand Total</span><span>{{TOTAL_AMOUNT}}</span></div>
+    </div>
+
+    <p style="font-size:0.8rem; color:#64748b; text-align:center; margin-top:24px;">
+      Thank you for shopping with {{SHOP_NAME}}! For support, keep your Order ID handy.
+    </p>
+
+    <div class="actions">
+      <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+    </div>
+  </div>
+</body>
+</html>

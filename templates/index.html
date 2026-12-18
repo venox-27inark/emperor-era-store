@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emperor Era — Online Store</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Sticky Topbar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <span>🛍️ Emperor Era</span>
+        <span class="brand-badge">Trusted Store</span>
+      </a>
+      <div class="nav-actions">
+        <button class="btn btn-outline btn-sm" onclick="openTrackModal()">📦 Track Order</button>
+        <button class="btn btn-outline btn-sm" id="myOrdersBtn" style="display:none;" onclick="openMyOrders()">🧾 My Orders</button>
+        <button class="btn btn-outline btn-sm" id="authBtn" onclick="openOtpModal()">📱 Login</button>
+        <button class="btn cart-btn btn-sm" onclick="openCartDrawer()">
+          🛒 Cart <span class="cart-count" id="cartCount">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <h1>Quality Products, Direct to Your Doorstep</h1>
+      <p>Browse freely without login. Verify your 10-digit mobile number with OTP when you're ready to buy!</p>
+      <div class="hero-pills">
+        <span class="hero-pill">⚡ Free Delivery on Online Payment (UPI / Card)</span>
+        <span class="hero-pill">💵 Cash on Delivery Available</span>
+        <span class="hero-pill">🧾 Instant PDF Invoice</span>
+      </div>
+    </section>
+
+    <!-- Shop by Category -->
+    <section class="category-section">
+      <div class="category-section-title">Shop by Category</div>
+      <div class="category-grid" id="categoryGrid"></div>
+    </section>
+
+    <!-- Search & Categories -->
+    <section class="filters-bar">
+      <input
+        type="text"
+        id="searchInput"
+        class="search-input"
+        placeholder="Search products (earbuds, kurta, flask...)"
+        oninput="debouncedLoadProducts()"
+      />
+      <div class="cat-pills" id="categoryPills">
+        <button class="cat-pill active" onclick="selectCategory('All', this)">All</button>
+      </div>
+    </section>
+
+    <!-- Product Grid -->
+    <section class="product-grid" id="productGrid">
+      <p style="color:var(--muted);">Loading products...</p>
+    </section>
+  </main>
+
+  <!-- Cart Drawer -->
+  <div class="drawer-backdrop" id="cartDrawerBackdrop" onclick="closeCartOnBackdrop(event)">
+    <div class="drawer">
+      <div class="modal-header">
+        <h3>🛒 Your Cart</h3>
+        <button class="close-btn" onclick="closeCartDrawer()">×</button>
+      </div>
+      <div class="drawer-items" id="cartItemsList"></div>
+      <div style="border-top:1px solid var(--border); padding-top:12px;">
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+          <span style="color:var(--muted);">Subtotal</span>
+          <strong id="cartSubtotal">₹0.00</strong>
+        </div>
+        <div style="font-size:0.8rem; color:var(--success); margin-bottom:10px;">
+          Tip: Pay via UPI/Card at checkout for FREE delivery! (COD: +₹<span id="codFeeHint">49</span>)
+        </div>
+        <button class="btn btn-primary" style="width:100%;" id="proceedCheckoutBtn" onclick="openCheckoutModal()">
+          Proceed to Checkout →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OTP Login Modal -->
+  <div class="backdrop" id="otpModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>📱 Mobile OTP Verification</h3>
+        <button class="close-btn" onclick="closeModal('otpModal')">×</button>
+      </div>
+      <p style="font-size:0.9rem; color:var(--muted); margin-bottom:12px;">
+        Enter your 10-digit mobile number to continue with your cart &amp; order.
+      </p>
+      <div id="otpStep1">
+        <div class="form-group">
+          <label>10-Digit Mobile Number</label>
+          <input type="tel" id="otpPhoneInput" class="form-control" maxlength="15" placeholder="e.g. 9876543210" />
+        </div>
+        <button class="btn btn-primary" style="width:100%;" onclick="sendOtp()">Send OTP</button>
+      </div>
+      <div id="otpStep2" style="display:none;">
+        <div class="info-box" id="demoOtpBanner"></div>
+        <div class="form-group">
+          <label>Enter 6-Digit OTP</label>
+          <input type="text" id="otpCodeInput" class="form-control" maxlength="6" placeholder="6-digit OTP" />
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-outline" onclick="resetOtpStep()">Change Number</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="verifyOtp()">Verify &amp; Login</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Detail Modal -->
+  <div class="backdrop" id="productModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="pmTitle">Product Details</h3>
+        <button class="close-btn" onclick="closeModal('productModal')">×</button>
+      </div>
+      <div id="pmBody"></div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div class="backdrop" id="checkoutModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>📦 Checkout &amp; Payment</h3>
+        <button class="close-btn" onclick="closeModal('checkoutModal')">×</button>
+      </div>
+
+      <!-- Saved Addresses -->
+      <div id="savedAddressesWrap" style="display:none; margin-bottom:14px;">
+        <label style="font-size:0.88rem; font-weight:700; display:block; margin-bottom:6px;">Saved Delivery Address</label>
+        <div id="savedAddressesList"></div>
+        <button class="btn btn-outline btn-sm" onclick="toggleNewAddressForm(true)">+ Add / Use Different Address</button>
+      </div>
+
+      <!-- Address Form -->
+      <div id="addressFormWrap">
+        <div class="form-row">
+          <div class="form-group">
+            <label>Full Name *</label>
+            <input type="text" id="addrName" class="form-control" placeholder="Rahul Sharma" />
+          </div>
+          <div class="form-group">
+            <label>Phone Number *</label>
+            <input type="tel" id="addrPhone" class="form-control" maxlength="10" placeholder="9876543210" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>House No. / Building / Street Address *</label>
+          <input type="text" id="addrStreet" class="form-control" placeholder="Flat 204, Shanti Nagar, MG Road" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Landmark (Optional)</label>
+            <input type="text" id="addrLandmark" class="form-control" placeholder="Near Metro Station" />
+          </div>
+          <div class="form-group">
+            <label>Pincode (6 digits) *</label>
+            <input type="text" id="addrPincode" class="form-control" maxlength="6" placeholder="400001" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>City *</label>
+            <input type="text" id="addrCity" class="form-control" placeholder="Mumbai" />
+          </div>
+          <div class="form-group">
+            <label>State *</label>
+            <input type="text" id="addrState" class="form-control" placeholder="Maharashtra" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Payment Selection -->
+      <h4 style="margin:12px 0 8px;">Select Payment Method</h4>
+      <div class="pay-option selected" id="payOptOnline" onclick="selectPaymentMode('ONLINE')">
+        <input type="radio" name="payMode" checked />
+        <div>
+          <strong>Online Payment (UPI, GPay, PhonePe, Debit/Credit Card)</strong>
+          <div style="font-size:0.82rem; color:var(--success); font-weight:600;">FREE Delivery (Save ₹<span class="codFeeText">49</span>!)</div>
+        </div>
+      </div>
+      <div class="pay-option" id="payOptCod" onclick="selectPaymentMode('COD')">
+        <input type="radio" name="payMode" />
+        <div>
+          <strong>Cash on Delivery (COD)</strong>
+          <div style="font-size:0.82rem; color:var(--muted);">+₹<span class="codFeeText">49</span> COD handling &amp; delivery charge</div>
+        </div>
+      </div>
+
+      <!-- Coupon Code -->
+      <div style="margin:12px 0;">
+        <label style="font-size:0.86rem; font-weight:700; display:block; margin-bottom:5px;">Have a Discount Coupon?</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="couponInput" class="form-control" placeholder="Enter coupon code (e.g. EMPEROR10)" style="text-transform:uppercase;" />
+          <button type="button" class="btn btn-outline btn-sm" id="applyCouponBtn" onclick="applyCouponCode()">Apply</button>
+          <button type="button" class="btn btn-outline btn-sm" id="removeCouponBtn" style="display:none; color:var(--danger);" onclick="removeCouponCode()">Remove</button>
+        </div>
+        <div id="couponMsg" style="font-size:0.8rem; margin-top:4px;"></div>
+      </div>
+
+      <!-- Bill Summary -->
+      <div style="background:#f8fafc; border:1px solid var(--border); border-radius:12px; padding:12px; margin:12px 0;">
+        <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
+          <span>Items Subtotal</span>
+          <span id="coSubtotal">₹0.00</span>
+        </div>
+        <div id="coDiscountRow" style="display:none; justify-content:space-between; font-size:0.9rem; margin-top:4px; color:var(--success); font-weight:600;">
+          <span id="coDiscountLabel">Coupon Discount</span>
+          <span id="coDiscountVal">-₹0.00</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:0.9rem; margin-top:4px;">
+          <span>Delivery Charge</span>
+          <span id="coDelivery">FREE</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; font-size:1.05rem; font-weight:800; margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+          <span>Total Payable</span>
+          <span id="coTotal">₹0.00</span>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" style="width:100%;" id="placeOrderBtn" onclick="handlePlaceOrder()">
+        Place Order
+      </button>
+    </div>
+  </div>
+
+  <!-- UPI QR & Payment Modal -->
+  <div class="backdrop" id="gatewayModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>💳 Scan &amp; Pay via UPI</h3>
+        <button class="close-btn" onclick="closeModal('gatewayModal')">×</button>
+      </div>
+      <div style="text-align:center; margin-bottom:12px;">
+        <p style="font-size:0.95rem; margin-bottom:8px;">Amount to Pay: <strong id="gwAmount" style="font-size:1.2rem; color:var(--primary);">₹0.00</strong></p>
+        <img id="gwQrImg" src="/static/images/upi-qr.jpg" alt="UPI QR Code" style="width:210px; height:210px; object-fit:contain; border:1px solid var(--border); border-radius:12px; padding:6px; background:#fff;" />
+        <div style="margin-top:10px; display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;">
+          <code id="gwUpiId" style="background:#eef2ff; color:var(--primary); padding:5px 10px; border-radius:8px; font-weight:700;">hemant279@ptaxis</code>
+          <button type="button" class="btn btn-outline btn-sm" onclick="copyUpiId()">📋 Copy UPI ID</button>
+        </div>
+        <div style="margin-top:10px;">
+          <a id="gwUpiDeepLink" href="#" class="btn btn-primary btn-sm" style="width:100%;">📱 Open GPay / PhonePe / Paytm App</a>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>UPI Transaction / UTR Reference No. *</label>
+        <input type="text" id="gwUtrInput" class="form-control" placeholder="Enter 12-digit UTR / Ref No. after paying" />
+        <small style="color:var(--muted); font-size:0.78rem;">Your order will be verified by our team before dispatch.</small>
+      </div>
+      <button class="btn btn-success" style="width:100%;" onclick="confirmOnlinePayment()">
+        ✅ Submit Payment for Verification
+      </button>
+    </div>
+  </div>
+
+  <!-- Order Confirmation Modal -->
+  <div class="backdrop" id="confirmModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>🎉 Order Confirmed!</h3>
+        <button class="close-btn" onclick="closeModal('confirmModal')">×</button>
+      </div>
+      <div id="confirmBody"></div>
+    </div>
+  </div>
+
+  <!-- Track Order Modal -->
+  <div class="backdrop" id="trackModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>📦 Track Your Order</h3>
+        <button class="close-btn" onclick="closeModal('trackModal')">×</button>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <input type="text" id="trackInput" class="form-control" placeholder="Enter Order ID (e.g. ORD-20261218-XXXX)" />
+        <button class="btn btn-primary" onclick="trackOrderById()">Track</button>
+      </div>
+      <div id="trackResult"></div>
+    </div>
+  </div>
+
+  <!-- My Orders Modal -->
+  <div class="backdrop" id="myOrdersModal">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>🧾 My Orders</h3>
+        <button class="close-btn" onclick="closeModal('myOrdersModal')">×</button>
+      </div>
+      <div id="myOrdersBody"></div>
+    </div>
+  </div>
+
+  <a id="whatsappFloatBtn" class="whatsapp-float" href="https://wa.me/919876543210" target="_blank" rel="noopener">
+    💬 WhatsApp Help
+  </a>
+  <div class="toast" id="toast"></div>
+  <script src="/static/js/store.js"></script>
+</body>
+</html>
